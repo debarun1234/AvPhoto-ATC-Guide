@@ -1,6 +1,10 @@
 package dev.debarun.blrspotter.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import dev.debarun.blrspotter.core.RouteInfo
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -94,7 +98,10 @@ fun LiveScreen(vm: SpotterViewModel, pad: PaddingValues) {
                 )
             }
         } else {
-            items(moves, key = { it.ac.hex }) { m -> MovementCard(m, s, wanted = m.cls == s.aircraftClass) }
+            items(moves, key = { it.ac.hex }) { m ->
+                val route by produceState<RouteInfo?>(null, m.ac.callsign) { value = m.ac.callsign?.let { vm.routeLookup(it) } }
+                MovementCard(m, s, wanted = m.cls == s.aircraftClass, route = route)
+            }
         }
         item {
             Text(
@@ -107,9 +114,11 @@ fun LiveScreen(vm: SpotterViewModel, pad: PaddingValues) {
 }
 
 @Composable
-private fun MovementCard(m: Movement, s: Settings, wanted: Boolean) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun MovementCard(m: Movement, s: Settings, wanted: Boolean, route: RouteInfo?) {
     val spec = AircraftDb.lookup(m.ac.type)
     SpotterCard(
+        Modifier.fillMaxWidth(),
         container = if (wanted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -134,7 +143,13 @@ private fun MovementCard(m: Movement, s: Settings, wanted: Boolean) {
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (route != null && (route.origin != null || route.destination != null)) {
+            Text(
+                "${route.origin?.code ?: "?"} → ${route.destination?.code ?: "?"}" + (route.airline?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("RWY ${m.runwayIdent}")
             Pill(Fmt.alt(m.altAglFt, s) + " AGL")
             m.ac.gsKt?.let { Pill("${it.toInt()} kt") }

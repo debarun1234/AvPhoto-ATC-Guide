@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,20 @@ import dev.debarun.blrspotter.ui.theme.Golden
 import dev.debarun.blrspotter.ui.theme.isDark
 import dev.debarun.blrspotter.ui.theme.scoreColor
 import org.osmdroid.config.Configuration
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.DelayedMapListener
+import dev.debarun.blrspotter.ui.components.WorldStatus
+import dev.debarun.blrspotter.ui.components.AircraftCard
+import dev.debarun.blrspotter.ui.components.AircraftSearchBar
+import dev.debarun.blrspotter.ui.components.AircraftOverlay
+import dev.debarun.blrspotter.core.Lookup
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.CircularProgressIndicator
 import org.osmdroid.tileprovider.tilesource.ITileSource
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
@@ -85,11 +100,23 @@ private fun tileSource(style: MapStyle, dark: Boolean): ITileSource {
 
 private fun gp(p: LatLon) = GeoPoint(p.lat, p.lon)
 
+/** Tells the view model which part of the world is on screen so it can load the aircraft there. */
+private fun reportViewport(m: MapView, vm: SpotterViewModel) {
+    if (m.width == 0 || m.height == 0) return
+    val bb = m.boundingBox
+    val c = m.mapCenter
+    val half = GeoPoint(bb.latNorth, bb.lonEast).distanceToAsDouble(GeoPoint(bb.latSouth, bb.lonWest)) / 2.0
+    vm.setViewport(LatLon(c.latitude, c.longitude), Lookup.radiusNm(half))
+}
+
 @Composable
 fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val plan by vm.planResult.collectAsStateWithLifecycle()
-    val traffic by vm.traffic.collectAsStateWithLifecycle()
+    val world by vm.world.collectAsStateWithLifecycle()
+    val selectedHex by vm.selectedHex.collectAsStateWithLifecycle()
+    val following by vm.following.collectAsStateWithLifecycle()
+    val details by vm.details.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val focus by vm.focus.collectAsStateWithLifecycle()
     val flowNow by vm.flowNow.collectAsStateWithLifecycle()
@@ -107,13 +134,24 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
         MapView(ctx).apply {
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            minZoomLevel = 8.0
+            minZoomLevel = 3.0
             maxZoomLevel = 19.0
             isTilesScaledToDpi = true
             controller.setZoom(12.6)
             controller.setCenter(GeoPoint(Blr.arp.lat, Blr.arp.lon))
+            addMapListener(
+                DelayedMapListener(
+                    object : MapListener {
+                        override fun onScroll(event: ScrollEvent?): Boolean { reportViewport(this@apply, vm); return false }
+                        override fun onZoom(event: ZoomEvent?): Boolean { reportViewport(this@apply, vm); return false }
+                    },
+                    500,
+                ),
+            )
         }
     }
+    val aircraftOverlay = remember(map) { AircraftOverlay(map) }
+    SideEffect { aircraftOverlay.onTap = { ac -> vm.select(ac?.hex); if (ac != null) selected = null } }
     val myLoc = remember { MyLocationNewOverlay(GpsMyLocationProvider(ctx), map) }
 
     DisposableEffect(owner) {
@@ -149,9 +187,33 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
         vm.focus.value = null
     }
 
+    // live aircraft: refresh while the map is on screen, and glide them between updates
+    val pollSec by rememberUpdatedState(maxOf(6, s.pollSec))
+    val autoOn by rememberUpdatedState(s.autoRefresh && s.showTraffic)
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(400)
+            reportViewport(map, vm)
+            if (autoOn) vm.refreshWorld()
+            while (true) {
+                delay(pollSec * 1000L)
+                if (autoOn) vm.refreshWorld()
+            }
+        }
+    }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { delay(1000); map.invalidate() }
+        }
+    }
+    val selectedAc = remember(world.aircraft, selectedHex) { world.aircraft.firstOrNull { it.hex == selectedHex } }
+    LaunchedEffect(world.at, following, selectedHex) {
+        val pos = selectedAc?.pos
+        if (following && pos != null) map.controller.animateTo(gp(pos))
+    }
+
     val p = plan
     val spots = p?.spots.orEmpty()
-    val snapTraffic = traffic.value
     val colSecondary = cs.secondary.toArgb()
     val colTertiary = cs.tertiary.toArgb()
     val colPrimary = Golden.toArgb()
@@ -220,25 +282,11 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                         setOnMarkerClickListener { _, _ -> true }
                     })
                 }
-                if (s.showTraffic && snapTraffic != null) {
-                    val moving = snapTraffic.moves.associateBy { it.ac.hex }
-                    snapTraffic.aircraft.forEach { ac ->
-                        val pos = ac.pos ?: return@forEach
-                        if (ac.onGround) return@forEach
-                        val mv = moving[ac.hex]
-                        val color = when (mv?.kind) {
-                            MovementKind.ARRIVAL -> colSecondary
-                            MovementKind.DEPARTURE -> colTertiary
-                            null -> 0xFF9AA5B8.toInt()
-                        }
-                        m.overlays.add(Marker(m).apply {
-                            position = gp(pos)
-                            icon = MapIcons.aircraft(ctxR, color, (ac.track ?: 0.0).toFloat(), if (mv != null) 28f else 20f)
-                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                            setInfoWindow(null)
-                            setOnMarkerClickListener { _, _ -> true }
-                        })
-                    }
+                if (s.showTraffic) {
+                    aircraftOverlay.aircraft = world.aircraft
+                    aircraftOverlay.fetchedAtMs = world.at?.toEpochMilli() ?: 0L
+                    aircraftOverlay.selectedHex = selectedHex
+                    m.overlays.add(aircraftOverlay)
                 }
                 spots.forEachIndexed { i, sp ->
                     m.overlays.add(Marker(m).apply {
@@ -246,7 +294,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                         icon = MapIcons.badge(ctxR, "${i + 1}", if (sp == selected) colPrimary else colSurface, colOnSurface, 32f)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         setInfoWindow(null)
-                        setOnMarkerClickListener { _, _ -> selected = sp; true }
+                        setOnMarkerClickListener { _, _ -> selected = sp; vm.select(null); true }
                     })
                 }
                 if (locatedNow) m.overlays.add(myLoc)
@@ -254,25 +302,42 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
             },
         )
 
-        // layer toggles
-        Row(
-            Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp, end = 12.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(s.showCorridors, { vm.update { it.copy(showCorridors = !it.showCorridors) } }, { Text("Flight paths") })
-            FilterChip(s.showSunRay, { vm.update { it.copy(showSunRay = !it.showSunRay) } }, { Text("Sun ray") })
-            FilterChip(s.showTraffic, { vm.update { it.copy(showTraffic = !it.showTraffic) } }, { Text("Live aircraft") })
+            AircraftSearchBar(vm) { ac ->
+                vm.pickAircraft(ac)
+                ac.pos?.let { map.controller.setZoom(maxOf(map.zoomLevelDouble, 8.5)); map.controller.animateTo(gp(it)) }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(s.showCorridors, { vm.update { it.copy(showCorridors = !it.showCorridors) } }, { Text("Flight paths") })
+                FilterChip(s.showSunRay, { vm.update { it.copy(showSunRay = !it.showSunRay) } }, { Text("Sun ray") })
+                FilterChip(s.showTraffic, { vm.update { it.copy(showTraffic = !it.showTraffic) } }, { Text("Live aircraft") })
+            }
+            if (s.showTraffic) WorldStatus(world)
         }
 
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selected != null) 190.dp else 12.dp)),
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) 270.dp else if (selected != null) 190.dp else 12.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SmallFloatingActionButton(onClick = { vm.refreshWorld(force = true) }) {
+                if (world.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("⟳")
+            }
             SmallFloatingActionButton(onClick = { locate() }) { Text("◎") }
             SmallFloatingActionButton(onClick = { map.controller.animateTo(GeoPoint(Blr.arp.lat, Blr.arp.lon)); map.controller.setZoom(12.6) }) { Text("✈") }
         }
 
-        selected?.let { sp ->
+        selectedAc?.let { ac ->
+            AircraftCard(
+                ac, details?.takeIf { it.hex == ac.hex }, following,
+                onFollow = { vm.toggleFollow() }, onClose = { vm.select(null) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = pad.calculateBottomPadding() + 12.dp),
+            )
+        }
+
+        selected?.takeIf { selectedAc == null }?.let { sp ->
             val idx = spots.indexOf(sp) + 1
             SpotterCard(
                 Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = pad.calculateBottomPadding() + 12.dp),

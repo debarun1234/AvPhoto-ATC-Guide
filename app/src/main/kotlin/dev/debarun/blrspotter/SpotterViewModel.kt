@@ -4,6 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.debarun.blrspotter.core.Adsb
+import dev.debarun.blrspotter.data.WorldFeed
+import dev.debarun.blrspotter.core.Lookup
+import dev.debarun.blrspotter.core.QueryKind
+import dev.debarun.blrspotter.core.RouteInfo
+import dev.debarun.blrspotter.core.AircraftInfo
 import dev.debarun.blrspotter.core.AircraftDb
 import dev.debarun.blrspotter.core.Aircraft
 import dev.debarun.blrspotter.core.Blr
@@ -78,6 +83,31 @@ data class TrafficSnapshot(
     val aircraft: List<Aircraft>,
     val moves: List<Movement>,
     val flow: FlowEstimate?,
+)
+
+/** Live aircraft in the map view, from the community ADS-B feeds. */
+data class WorldState(
+    val aircraft: List<Aircraft> = emptyList(),
+    val at: Instant? = null,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val source: String? = null,
+    val radiusNm: Int = 0,
+)
+
+/** What is known about the tapped aircraft beyond its position. */
+data class AircraftDetails(
+    val hex: String,
+    val route: RouteInfo? = null,
+    val info: AircraftInfo? = null,
+    val loading: Boolean = true,
+)
+
+data class SearchState(
+    val query: String = "",
+    val busy: Boolean = false,
+    val results: List<Aircraft> = emptyList(),
+    val message: String? = null,
 )
 
 data class RoadsState(
@@ -282,6 +312,133 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                 _traffic.update { it.copy(busy = false, error = e.message ?: "Could not load live traffic") }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- world map
+
+    private val _world = MutableStateFlow(WorldState())
+    val world: StateFlow<WorldState> = _world.asStateFlow()
+    val selectedHex = MutableStateFlow<String?>(null)
+    val following = MutableStateFlow(false)
+    private val _details = MutableStateFlow<AircraftDetails?>(null)
+    val details: StateFlow<AircraftDetails?> = _details.asStateFlow()
+    private val _search = MutableStateFlow(SearchState())
+    val search: StateFlow<SearchState> = _search.asStateFlow()
+
+    private var viewport: Pair<LatLon, Int>? = null
+    private var fetchedFor: Pair<LatLon, Int>? = null
+    private var worldJob: Job? = null
+    private var searchJob: Job? = null
+    private val routeCache = HashMap<String, RouteInfo?>()
+    private val airframeCache = HashMap<String, AircraftInfo?>()
+
+    /** Called (debounced) when the map moves. Only re-fetches when the view has really changed. */
+    fun setViewport(center: LatLon, radiusNm: Int) {
+        viewport = center to radiusNm
+        val f = fetchedFor
+        val moved = f == null || Geo.distance(f.first, center) > f.second * 1852.0 * 0.25
+        val resized = f == null || radiusNm > f.second * 1.3 || radiusNm < f.second * 0.6
+        if (moved || resized) refreshWorld()
+    }
+
+    /**
+     * Reloads aircraft for the current map view. [force] is the manual refresh: it drops cached details,
+     * restarts any request in flight and tries the other feed if the first one returns nothing.
+     */
+    fun refreshWorld(force: Boolean = false) {
+        if (_world.value.busy && !force) return
+        val vp = viewport ?: (Blr.arp to 60)
+        if (force) { routeCache.clear(); airframeCache.clear() }
+        worldJob?.cancel()
+        worldJob = viewModelScope.launch {
+            _world.update { it.copy(busy = true, error = null) }
+            try {
+                val nm = (vp.second * 1.15).toInt().coerceIn(10, 250)
+                var area = WorldFeed.area(vp.first, nm)
+                if (force && area.aircraft.isEmpty()) area = WorldFeed.area(vp.first, nm, preferFallback = true)
+                var list = area.aircraft
+                val sel = selectedHex.value
+                if (sel != null && list.none { it.hex == sel }) {
+                    runCatching { WorldFeed.find(QueryKind.HEX, sel) }.getOrNull()?.firstOrNull()?.let { list = list + it }
+                }
+                fetchedFor = vp.first to nm
+                _world.value = WorldState(list, Instant.now(), false, null, area.source, nm)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _world.update { it.copy(busy = false, error = e.message ?: "Could not load aircraft") }
+            }
+        }
+    }
+
+    fun select(hex: String?) {
+        selectedHex.value = hex
+        if (hex == null) { _details.value = null; following.value = false; return }
+        _details.value = AircraftDetails(hex)
+        val ac = _world.value.aircraft.firstOrNull { it.hex == hex }
+        viewModelScope.launch {
+            val route = ac?.callsign?.let { routeFor(it) }
+            val info = airframeFor(ac?.reg ?: hex)
+            if (selectedHex.value == hex) _details.value = AircraftDetails(hex, route, info, loading = false)
+        }
+    }
+
+    fun toggleFollow() { following.value = !following.value }
+
+    /** Cached route lookup for the Live tab. */
+    suspend fun routeLookup(callsign: String): RouteInfo? = routeFor(callsign)
+
+    private suspend fun routeFor(cs: String): RouteInfo? {
+        if (routeCache.containsKey(cs)) return routeCache[cs]
+        return try {
+            WorldFeed.route(cs).also { routeCache[cs] = it }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
+
+    private suspend fun airframeFor(key: String): AircraftInfo? {
+        if (airframeCache.containsKey(key)) return airframeCache[key]
+        return try {
+            WorldFeed.airframe(key).also { airframeCache[key] = it }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
+
+    /** Looks an aircraft up by callsign, registration or Mode S hex, anywhere the feeds can see it. */
+    fun searchAircraft(query: String) {
+        val q = Lookup.normalise(query)
+        val kinds = Lookup.queryKinds(q)
+        if (kinds.isEmpty()) {
+            _search.value = SearchState(query, message = "Type a callsign (AXB1066), registration (VT-BXD) or hex code (801607)")
+            return
+        }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _search.value = SearchState(query, busy = true)
+            try {
+                var found: List<Aircraft> = emptyList()
+                for (k in kinds) {
+                    found = WorldFeed.find(k, q).filter { it.pos != null }
+                    if (found.isNotEmpty()) break
+                }
+                _search.value = SearchState(
+                    query, results = found,
+                    message = if (found.isEmpty()) "Nothing flying with that callsign, registration or hex right now. The feeds only see aircraft within ADS-B receiver coverage." else null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _search.value = SearchState(query, message = "Search failed: ${e.message ?: "network error"}. Try again.")
+            }
+        }
+    }
+
+    fun clearSearch() { searchJob?.cancel(); _search.value = SearchState() }
+
+    /** Choose a search result: add it to the map data, select it and follow it. */
+    fun pickAircraft(ac: Aircraft) {
+        _world.update { it.copy(aircraft = it.aircraft.filterNot { a -> a.hex == ac.hex } + ac) }
+        following.value = true
+        select(ac.hex)
+        clearSearch()
     }
 
     // ---------------------------------------------------------------- road data

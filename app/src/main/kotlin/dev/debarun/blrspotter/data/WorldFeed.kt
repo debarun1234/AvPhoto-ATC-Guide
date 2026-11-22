@@ -1,0 +1,90 @@
+package dev.debarun.blrspotter.data
+
+import dev.debarun.blrspotter.core.Adsb
+import dev.debarun.blrspotter.core.Aircraft
+import dev.debarun.blrspotter.core.AircraftInfo
+import dev.debarun.blrspotter.core.LatLon
+import dev.debarun.blrspotter.core.QueryKind
+import dev.debarun.blrspotter.core.RouteInfo
+import dev.debarun.blrspotter.core.Lookup
+import kotlinx.coroutines.CancellationException
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
+
+/**
+ * Live aircraft for anywhere on Earth, from community ADS-B networks.
+ * adsb.lol is tried first and adsb.fi is the fallback. Both are free and non-commercial.
+ * Route and airframe details come from adsbdb.com. None of these carry Flightradar24 data.
+ */
+object WorldFeed {
+    data class Area(val aircraft: List<Aircraft>, val source: String)
+
+    private const val LOL = "https://api.adsb.lol"
+    private const val FI = "https://opendata.adsb.fi/api"
+    private const val DB = "https://api.adsbdb.com/v0"
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    private fun num(d: Double) = String.format(Locale.US, "%.4f", d)
+
+    /** Aircraft within [radiusNm] (at most 250) of [center]. [preferFallback] skips adsb.lol, used by the manual refresh. */
+    suspend fun area(center: LatLon, radiusNm: Int, preferFallback: Boolean = false): Area {
+        val nm = radiusNm.coerceIn(5, 250)
+        val lat = num(center.lat)
+        val lon = num(center.lon)
+        var firstError: Exception? = null
+        if (!preferFallback) {
+            try {
+                val l = Adsb.parse(Net.get("$LOL/v2/point/$lat/$lon/$nm", 12_000))
+                return Area(l, "adsb.lol")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                firstError = e
+            }
+        }
+        try {
+            return Area(Adsb.parse(Net.get("$FI/v2/lat/$lat/lon/$lon/dist/$nm", 12_000)), "adsb.fi")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw firstError ?: e
+        }
+    }
+
+    /** Exact-match lookup anywhere in the feed's coverage. Returns only aircraft that are flying now. */
+    suspend fun find(kind: QueryKind, query: String): List<Aircraft> {
+        val q = enc(query)
+        val lol = when (kind) {
+            QueryKind.CALLSIGN -> "$LOL/v2/callsign/$q"
+            QueryKind.REGISTRATION -> "$LOL/v2/reg/$q"
+            QueryKind.HEX -> "$LOL/v2/hex/$q"
+        }
+        val fi = when (kind) {
+            QueryKind.CALLSIGN -> "$FI/v2/callsign/$q"
+            QueryKind.REGISTRATION -> "$FI/v2/registration/$q"
+            QueryKind.HEX -> "$FI/v2/hex/$q"
+        }
+        return try {
+            Adsb.parse(Net.get(lol, 12_000))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Adsb.parse(Net.get(fi, 12_000))
+        }
+    }
+
+    /** Scheduled route for a callsign, or null when unknown. */
+    suspend fun route(callsign: String): RouteInfo? = db("$DB/callsign/${enc(callsign)}") { Lookup.parseRoute(it) }
+
+    /** Registry details for a registration or Mode S hex, or null when unknown. */
+    suspend fun airframe(regOrHex: String): AircraftInfo? = db("$DB/aircraft/${enc(regOrHex)}") { Lookup.parseAircraft(it) }
+
+    private suspend fun <T> db(url: String, parse: (String) -> T?): T? = try {
+        parse(Net.get(url, 10_000))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        if (e.message?.contains("404") == true) null else throw e
+    }
+}

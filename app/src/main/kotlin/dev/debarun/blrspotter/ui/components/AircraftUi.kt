@@ -1,0 +1,173 @@
+package dev.debarun.blrspotter.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.debarun.blrspotter.AircraftDetails
+import dev.debarun.blrspotter.SpotterViewModel
+import dev.debarun.blrspotter.core.Aircraft
+import java.util.Locale
+
+private fun altText(ac: Aircraft): String {
+    val a = ac.altFt
+    return when {
+        ac.onGround -> "On the ground"
+        a == null -> "Altitude unknown"
+        a >= 18_000 -> String.format(Locale.US, "FL%03d", a / 100)
+        else -> String.format(Locale.US, "%,d ft", a)
+    }
+}
+
+private fun vsText(ac: Aircraft): String? = ac.vsFpm?.takeIf { !ac.onGround && kotlin.math.abs(it) >= 64 }
+    ?.let { String.format(Locale.US, "%+,d fpm", it) }
+
+/** Search box for any aircraft by callsign, registration or Mode S hex. */
+@Composable
+fun AircraftSearchBar(vm: SpotterViewModel, modifier: Modifier = Modifier, onPicked: (Aircraft) -> Unit) {
+    val st by vm.search.collectAsStateWithLifecycle()
+    var text by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun go() { keyboard?.hide(); vm.searchAircraft(text) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it; if (it.isBlank()) vm.clearSearch() },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            placeholder = { Text("Find any aircraft: callsign, reg or hex") },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (text.isNotEmpty()) IconButton(onClick = { text = ""; vm.clearSearch() }) { Icon(Icons.Default.Close, "Clear") }
+                    if (st.busy) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
+                    else IconButton(onClick = { go() }) { Icon(Icons.Default.Search, "Search") }
+                }
+            },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { go() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+        )
+        if (st.results.isNotEmpty() || st.message != null) {
+            SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                st.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                st.results.take(8).forEach { ac ->
+                    Column(Modifier.fillMaxWidth().clickable { text = ""; onPicked(ac) }.padding(vertical = 6.dp)) {
+                        Text(listOfNotNull(ac.callsign, ac.reg).joinToString(" · ").ifEmpty { ac.hex.uppercase() }, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            listOfNotNull(ac.desc ?: ac.type, altText(ac), ac.gsKt?.let { "%d kt".format(it.toInt()) }).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Details of the tapped aircraft. */
+@Composable
+fun AircraftCard(
+    ac: Aircraft, details: AircraftDetails?, following: Boolean,
+    onFollow: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+) {
+    SpotterCard(modifier, container = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(ac.callsign ?: ac.reg ?: ac.hex.uppercase(), style = MaterialTheme.typography.titleLarge)
+                val info = details?.info
+                val knownType = if (info?.typeName != null) listOfNotNull(info.manufacturer, info.typeName).joinToString(" ") else null
+                val typeLine = listOfNotNull(knownType ?: ac.desc ?: ac.type, ac.reg).joinToString(" · ")
+                if (typeLine.isNotEmpty()) Text(typeLine, style = MaterialTheme.typography.bodyMedium)
+                (details?.route?.airline ?: details?.info?.owner)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
+        }
+        val route = details?.route
+        if (route != null && (route.origin != null || route.destination != null)) {
+            Text("${route.origin?.code ?: "?"}  →  ${route.destination?.code ?: "?"}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                listOfNotNull(route.origin?.city ?: route.origin?.name, route.destination?.city ?: route.destination?.name).joinToString(" to "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (details?.loading == true) {
+            Text("Looking up route…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text("Route not known for this flight.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(altText(ac))
+            ac.gsKt?.let { Pill("%d kt".format(it.toInt())) }
+            vsText(ac)?.let { Pill(it) }
+            ac.track?.let { Pill("%03d°".format(it.toInt())) }
+        }
+        if (route != null) Text(
+            "Route comes from the airline schedule and may not match today's flight.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (following) Button(onClick = onFollow) { Text("Following") } else FilledTonalButton(onClick = onFollow) { Text("Follow") }
+        }
+    }
+}
+
+/** One-line status of the live feed. Ticks every second on its own so the map is not redrawn for it. */
+@Composable
+fun WorldStatus(world: dev.debarun.blrspotter.WorldState, modifier: Modifier = Modifier) {
+    val nowMs by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+        while (true) { kotlinx.coroutines.delay(1000); value = System.currentTimeMillis() }
+    }
+    val at = world.at
+    val ago = at?.let { ((nowMs - it.toEpochMilli()) / 1000).coerceAtLeast(0) }
+    val text = when {
+        world.error != null && at == null -> "Couldn't load aircraft. Tap ⟳ to retry."
+        world.error != null -> "Update failed, showing ${ago}s old data. Tap ⟳ to retry."
+        at == null -> "Loading aircraft…"
+        else -> "%,d aircraft · %s · %ds ago".format(world.aircraft.size, world.source ?: "feed", ago) +
+            if (world.radiusNm >= 250) " · 250 nm around the centre, zoom in for more" else ""
+    }
+    androidx.compose.material3.Surface(
+        modifier, shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+    ) {
+        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
