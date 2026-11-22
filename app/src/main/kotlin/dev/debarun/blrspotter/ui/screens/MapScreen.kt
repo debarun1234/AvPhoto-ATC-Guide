@@ -65,6 +65,7 @@ import dev.debarun.blrspotter.ui.components.WorldStatus
 import dev.debarun.blrspotter.ui.components.AircraftCard
 import dev.debarun.blrspotter.ui.components.AircraftSearchBar
 import dev.debarun.blrspotter.ui.components.AircraftOverlay
+import dev.debarun.blrspotter.core.GeoBox
 import dev.debarun.blrspotter.core.Lookup
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
@@ -106,7 +107,7 @@ private fun reportViewport(m: MapView, vm: SpotterViewModel) {
     val bb = m.boundingBox
     val c = m.mapCenter
     val half = GeoPoint(bb.latNorth, bb.lonEast).distanceToAsDouble(GeoPoint(bb.latSouth, bb.lonWest)) / 2.0
-    vm.setViewport(LatLon(c.latitude, c.longitude), Lookup.radiusNm(half))
+    vm.setViewport(LatLon(c.latitude, c.longitude), Lookup.viewRadiusNm(half), GeoBox(bb.latSouth, bb.lonWest, bb.latNorth, bb.lonEast))
 }
 
 @Composable

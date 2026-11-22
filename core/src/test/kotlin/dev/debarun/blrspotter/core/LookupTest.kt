@@ -101,8 +101,15 @@ class LookupTest {
     @Test fun cruisingFlyingAwayFromDestinationIsRejected() {
         val mid = Geo.destination(Blr.arp, 0.0, 200_000.0)
         val away = Aircraft("1", "X", null, null, null, null, 36000, false, 450.0, 180.0, 0, mid, 1.0)
-        assertNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "BLR", "PAT"))!!, away))
-        assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "BLR", "PAT"))!!, away.copy(track = 10.0)))
+        val r = Lookup.parseStandingRoute(standing("A", "BLR", "PAT"))!!
+        // heading south, back towards BLR: the schedule is listed the other way round, so the direction is flipped and flagged
+        val flipped = assertNotNull(Lookup.legFor(r, away))
+        assertEquals("PAT", flipped.origin?.code)
+        assertEquals("BLR", flipped.destination?.code)
+        assertTrue(flipped.inferred)
+        val ok = assertNotNull(Lookup.legFor(r, away.copy(track = 10.0)))
+        assertEquals("BLR", ok.origin?.code)
+        assertTrue(!ok.inferred)
     }
 
     @Test fun multiStopPicksTheMatchingLeg() {
@@ -110,5 +117,24 @@ class LookupTest {
         val leg = assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "PAT", "PNQ", "BLR"))!!, ac))
         assertEquals("PNQ", leg.origin?.code)
         assertEquals("BLR", leg.destination?.code)
+    }
+
+    @Test fun parsesOpenSkyStates() {
+        // real row from opensky-network.org/api/states/all, trimmed
+        val body = """{"time":1795363209,"states":[["801643","AXB1235 ","India",1795363205,1795363209,76.9923,28.5785,1089.66,false,135.76,242.46,12.03,null,1112.52,"0515",false,0],["801657","AIC8TV  ","India",1795362953,1795362995,null,null,3787.14,false,1.8,247.5,null,null,null,"0506",false,0]]}"""
+        val l = Adsb.parseOpenSky(body)
+        assertEquals(1, l.size) // the row without a position is dropped
+        val a = l.single()
+        assertEquals("AXB1235", a.callsign)
+        assertEquals(3650, a.altFt) // geometric altitude 1112.52 m
+        assertEquals(264.0, a.gsKt!!, 1.0)
+        assertEquals(2368, a.vsFpm)
+        assertEquals(4.0, a.seenPosSec!!, 0.01)
+        assertNull(a.type)
+    }
+
+    @Test fun viewRadiusIsNotCapped() {
+        assertEquals(1350, Lookup.viewRadiusNm(1350 * 1852.0))
+        assertEquals(250, Lookup.radiusNm(1350 * 1852.0))
     }
 }

@@ -49,6 +49,38 @@ object Adsb {
     private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
+    /**
+     * Parses an OpenSky Network `/states/all` response. It carries no type or registration, only
+     * identity, position, altitude, speed, track and vertical rate, but it can cover a whole region in one call.
+     */
+    fun parseOpenSky(body: String): List<Aircraft> {
+        val root = Json.parseToJsonElement(body).jsonObject
+        val now = (root["time"] as? JsonPrimitive)?.doubleOrNull
+        val arr = root["states"] as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val s = el as? JsonArray ?: return@mapNotNull null
+            fun d(i: Int) = (s.getOrNull(i) as? JsonPrimitive)?.doubleOrNull
+            fun t(i: Int) = (s.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+            val lon = d(5)
+            val lat = d(6)
+            if (lat == null || lon == null) return@mapNotNull null
+            val ground = (s.getOrNull(8) as? JsonPrimitive)?.contentOrNull == "true"
+            val alt = (d(13) ?: d(7))?.times(3.28084)?.roundToInt()
+            val tp = d(3)
+            Aircraft(
+                hex = t(0) ?: return@mapNotNull null,
+                callsign = t(1), reg = null, type = null, desc = null, category = null,
+                altFt = if (ground) 0 else alt,
+                onGround = ground,
+                gsKt = d(9)?.times(1.943844),
+                track = d(10),
+                vsFpm = d(11)?.times(196.8504)?.roundToInt(),
+                pos = LatLon(lat, lon),
+                seenPosSec = if (now != null && tp != null) (now - tp).coerceAtLeast(0.0) else null,
+            )
+        }
+    }
+
     /** Parses the readsb-style JSON used by adsb.lol (`{"ac":[...]}`). */
     fun parse(body: String): List<Aircraft> {
         val root = Json.parseToJsonElement(body).jsonObject

@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.debarun.blrspotter.AircraftDetails
+import dev.debarun.blrspotter.RouteStatus
 import dev.debarun.blrspotter.SpotterViewModel
 import dev.debarun.blrspotter.core.Aircraft
 import java.util.Locale
@@ -113,7 +114,7 @@ fun AircraftCard(
                 Text(ac.callsign ?: ac.reg ?: ac.hex.uppercase(), style = MaterialTheme.typography.titleLarge)
                 val info = details?.info
                 val knownType = if (info?.typeName != null) listOfNotNull(info.manufacturer, info.typeName).joinToString(" ") else null
-                val typeLine = listOfNotNull(knownType ?: ac.desc ?: ac.type, ac.reg).joinToString(" · ")
+                val typeLine = listOfNotNull(knownType ?: ac.desc ?: ac.type ?: info?.icaoType, info?.registration ?: ac.reg).joinToString(" · ")
                 if (typeLine.isNotEmpty()) Text(typeLine, style = MaterialTheme.typography.bodyMedium)
                 (details?.route?.airline ?: details?.info?.owner)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -128,10 +129,14 @@ fun AircraftCard(
                 listOfNotNull(route.origin?.city ?: route.origin?.name, route.destination?.city ?: route.destination?.name).joinToString(" to "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else if (details?.loading == true) {
-            Text("Looking up route…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text("No reliable route for this flight.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val msg = when {
+                details == null || details.loading -> "Looking up route…"
+                details.routeStatus == RouteStatus.UNAVAILABLE -> "Route service not reachable. Tap ⟳ on the map to retry."
+                details.routeStatus == RouteStatus.CONTRADICTS -> "The scheduled route doesn't match where this aircraft is going, so it is hidden."
+                else -> "No scheduled route on file for this callsign."
+            }
+            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(altText(ac))
@@ -140,7 +145,8 @@ fun AircraftCard(
             ac.track?.let { Pill("%03d°".format(it.toInt())) }
         }
         if (route != null) Text(
-            "Route comes from the airline schedule and may not match today's flight.",
+            if (route.inferred) "Schedule lists this pair the other way round. Direction taken from the aircraft's heading."
+            else "Route comes from the airline schedule and may not match today's flight.",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -162,7 +168,7 @@ fun WorldStatus(world: dev.debarun.blrspotter.WorldState, modifier: Modifier = M
         world.error != null -> "Update failed, showing ${ago}s old data. Tap ⟳ to retry."
         at == null -> "Loading aircraft…"
         else -> "%,d aircraft · %s · %ds ago".format(world.aircraft.size, world.source ?: "feed", ago) +
-            if (world.radiusNm >= 250) " · 250 nm around the centre, zoom in for more" else ""
+            (world.note?.let { " · $it" } ?: if (world.wide) " · zoom in for type and registration" else if (world.radiusNm >= 250) " · 250 nm around the centre" else "")
     }
     androidx.compose.material3.Surface(
         modifier, shape = RoundedCornerShape(50),

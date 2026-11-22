@@ -22,7 +22,12 @@ data class RouteInfo(
     val callsign: String, val airline: String?, val origin: AirportRef?, val destination: AirportRef?,
     /** Every scheduled stop in order, when the source lists them (origin first, destination last). */
     val stops: List<AirportRef> = emptyList(),
+    /** True when the schedule lists the opposite direction and the aircraft's heading says it is flying this way round. */
+    val inferred: Boolean = false,
 )
+
+/** A lat/lon rectangle, as seen on the map. */
+data class GeoBox(val south: Double, val west: Double, val north: Double, val east: Double)
 
 /** Registry details for an airframe. */
 data class AircraftInfo(
@@ -69,29 +74,41 @@ object Lookup {
         val pos = ac.pos
         val stops = route.stops.ifEmpty { listOfNotNull(route.origin, route.destination) }
         if (pos == null || stops.size < 2 || stops.any { it.pos == null }) return route
+        var flipped: RouteInfo? = null
         for (i in 0 until stops.size - 1) {
-            if (fits(stops[i].pos!!, stops[i + 1].pos!!, ac, pos)) return route.copy(origin = stops[i], destination = stops[i + 1])
+            val a = stops[i]
+            val b = stops[i + 1]
+            when (check(a.pos!!, b.pos!!, ac, pos)) {
+                Fit.OK -> return route.copy(origin = a, destination = b)
+                // same city pair, opposite direction: only trusted in the cruise, where heading is decisive
+                Fit.WRONG_WAY -> if (flipped == null && check(b.pos!!, a.pos!!, ac, pos) == Fit.OK) {
+                    flipped = route.copy(origin = b, destination = a, inferred = true)
+                }
+                Fit.NO -> {}
+            }
         }
-        return null
+        return flipped
     }
 
-    private fun fits(o: LatLon, d: LatLon, ac: Aircraft, pos: LatLon): Boolean {
+    private enum class Fit { OK, WRONG_WAY, NO }
+
+    private fun check(o: LatLon, d: LatLon, ac: Aircraft, pos: LatLon): Fit {
         val dO = Geo.distance(o, pos)
         val dD = Geo.distance(pos, d)
         val dOD = Geo.distance(o, d)
-        if (dO + dD > dOD * 1.35 + 60_000) return false
+        if (dO + dD > dOD * 1.35 + 60_000) return Fit.NO
         val vs = ac.vsFpm
         if (!ac.onGround && vs != null) {
-            if (dD < 60_000 && dD < dO && vs > 500) return false
-            if (dO < 60_000 && dO < dD && vs < -500) return false
+            if (dD < 60_000 && dD < dO && vs > 500) return Fit.NO
+            if (dO < 60_000 && dO < dD && vs < -500) return Fit.NO
         }
         val trk = ac.track
         val gs = ac.gsKt
         if (!ac.onGround && trk != null && gs != null && gs > 150 && dO > 80_000 && dD > 80_000) {
             val diff = abs(((Geo.bearing(pos, d) - trk + 540.0) % 360.0) - 180.0)
-            if (diff > 100.0) return false
+            if (diff > 100.0) return Fit.WRONG_WAY
         }
-        return true
+        return Fit.OK
     }
 
     /** Parses an adsbdb.com `/v0/callsign/{callsign}` response; null when the callsign is unknown. */
@@ -133,6 +150,11 @@ object Lookup {
 
     /** Registrations are looked up with their dash stripped or kept as typed; the feeds match the stored form. */
     fun normalise(raw: String): String = raw.trim().uppercase().replace(" ", "")
+
+    /** Centre-to-corner distance of the view in nautical miles, not capped. Above [POINT_QUERY_MAX_NM] the view needs a regional query. */
+    fun viewRadiusNm(halfDiagonalM: Double): Int = (halfDiagonalM / 1852.0).roundToInt().coerceAtLeast(10)
+
+    const val POINT_QUERY_MAX_NM = 250
 
     /** Feed radius in nautical miles for a map view whose centre-to-corner distance is [halfDiagonalM]. Feeds allow at most 250 nm. */
     fun radiusNm(halfDiagonalM: Double): Int = (halfDiagonalM / 1852.0).roundToInt().coerceIn(10, 250)

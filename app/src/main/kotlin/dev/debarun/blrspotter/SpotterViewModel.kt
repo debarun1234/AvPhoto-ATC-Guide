@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.debarun.blrspotter.core.Adsb
 import dev.debarun.blrspotter.data.WorldFeed
+import dev.debarun.blrspotter.core.GeoBox
 import dev.debarun.blrspotter.core.Lookup
 import dev.debarun.blrspotter.core.QueryKind
 import dev.debarun.blrspotter.core.RouteInfo
@@ -93,12 +94,20 @@ data class WorldState(
     val error: String? = null,
     val source: String? = null,
     val radiusNm: Int = 0,
+    /** True for a zoomed-out view served by the regional feed (no type or registration until an aircraft is tapped). */
+    val wide: Boolean = false,
+    /** Shown in the status line when the view could only be partly served. */
+    val note: String? = null,
 )
+
+/** Why a route is or is not shown for an aircraft. */
+enum class RouteStatus { FOUND, NONE, CONTRADICTS, UNAVAILABLE }
 
 /** What is known about the tapped aircraft beyond its position. */
 data class AircraftDetails(
     val hex: String,
     val route: RouteInfo? = null,
+    val routeStatus: RouteStatus = RouteStatus.NONE,
     val info: AircraftInfo? = null,
     val loading: Boolean = true,
 )
@@ -325,44 +334,69 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
 
-    private var viewport: Pair<LatLon, Int>? = null
-    private var fetchedFor: Pair<LatLon, Int>? = null
+    private class View(val center: LatLon, val radiusNm: Int, val box: GeoBox)
+    private class Fetched(val center: LatLon, val viewNm: Int, val refNm: Int, val wide: Boolean)
+
+    private var viewport: View? = null
+    private var fetchedFor: Fetched? = null
+    private var lastWideMs = 0L
     private var worldJob: Job? = null
     private var searchJob: Job? = null
-    private val routeCache = HashMap<String, List<RouteInfo>>()
+    private val routeCache = HashMap<String, WorldFeed.RouteLookup>()
     private val airframeCache = HashMap<String, AircraftInfo?>()
 
     /** Called (debounced) when the map moves. Only re-fetches when the view has really changed. */
-    fun setViewport(center: LatLon, radiusNm: Int) {
-        viewport = center to radiusNm
-        val f = fetchedFor
-        val moved = f == null || Geo.distance(f.first, center) > f.second * 1852.0 * 0.25
-        val resized = f == null || radiusNm > f.second * 1.3 || radiusNm < f.second * 0.6
-        if (moved || resized) refreshWorld()
+    fun setViewport(center: LatLon, radiusNm: Int, box: GeoBox) {
+        viewport = View(center, radiusNm, box)
+        if (viewStale(viewport!!)) refreshWorld(viewChanged = true)
+    }
+
+    private fun viewStale(v: View): Boolean {
+        val f = fetchedFor ?: return true
+        val wide = v.radiusNm > Lookup.POINT_QUERY_MAX_NM
+        val moved = Geo.distance(f.center, v.center) > f.refNm * 1852.0 * 0.25
+        val resized = wide != f.wide || v.radiusNm > f.viewNm * 1.3 || v.radiusNm < f.viewNm * 0.6
+        return moved || resized
     }
 
     /**
      * Reloads aircraft for the current map view. [force] is the manual refresh: it drops cached details,
      * restarts any request in flight and tries the other feed if the first one returns nothing.
      */
-    fun refreshWorld(force: Boolean = false) {
-        if (_world.value.busy && !force) return
-        val vp = viewport ?: (Blr.arp to 60)
+    fun refreshWorld(force: Boolean = false, viewChanged: Boolean = false) {
+        if (_world.value.busy && !force && !viewChanged) return
+        val v = viewport ?: View(Blr.arp, 60, GeoBox(Blr.arp.lat - 1, Blr.arp.lon - 1, Blr.arp.lat + 1, Blr.arp.lon + 1))
+        val wide = v.radiusNm > Lookup.POINT_QUERY_MAX_NM
+        if (wide && !force) {
+            // OpenSky is limited to 400 credits a day without an account: keep wide refreshes sparse, the overlay extrapolates in between
+            val gap = System.currentTimeMillis() - lastWideMs
+            if (!(gap >= 45_000 || (viewStale(v) && gap >= 10_000))) return
+        }
         if (force) { routeCache.clear(); airframeCache.clear() }
         worldJob?.cancel()
         worldJob = viewModelScope.launch {
             _world.update { it.copy(busy = true, error = null) }
             try {
-                val nm = (vp.second * 1.15).toInt().coerceIn(10, 250)
-                var area = WorldFeed.area(vp.first, nm)
-                if (force && area.aircraft.isEmpty()) area = WorldFeed.area(vp.first, nm, preferFallback = true)
+                val nm = (v.radiusNm * 1.15).toInt().coerceIn(10, Lookup.POINT_QUERY_MAX_NM)
+                var note: String? = null
+                var area = if (wide) {
+                    try {
+                        WorldFeed.wide(v.box).also { lastWideMs = System.currentTimeMillis() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        note = "Wide-area feed unavailable (${e.message ?: "error"}), showing 250 nm around the centre"
+                        WorldFeed.area(v.center, nm)
+                    }
+                } else WorldFeed.area(v.center, nm)
+                if (force && area.aircraft.isEmpty() && !wide) area = WorldFeed.area(v.center, nm, preferFallback = true)
                 var list = area.aircraft
                 val sel = selectedHex.value
                 if (sel != null && list.none { it.hex == sel }) {
                     runCatching { WorldFeed.find(QueryKind.HEX, sel) }.getOrNull()?.firstOrNull()?.let { list = list + it }
                 }
-                fetchedFor = vp.first to nm
-                _world.value = WorldState(list, Instant.now(), false, null, area.source, nm)
+                fetchedFor = Fetched(v.center, v.radiusNm, if (wide && note == null) v.radiusNm else nm, wide)
+                _world.value = WorldState(list, Instant.now(), false, null, area.source, nm, wide && note == null, note)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -377,23 +411,36 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         _details.value = AircraftDetails(hex)
         val ac = _world.value.aircraft.firstOrNull { it.hex == hex }
         viewModelScope.launch {
-            val route = ac?.let { routeFor(it) }
-            val info = airframeFor(ac?.reg ?: hex)
-            if (selectedHex.value == hex) _details.value = AircraftDetails(hex, route, info, loading = false)
+            // regional-feed aircraft have no type or registration: pull the full record for the one that was tapped
+            if (ac != null && ac.type == null) {
+                runCatching { WorldFeed.find(QueryKind.HEX, hex) }.getOrNull()?.firstOrNull { it.hex == hex && it.pos != null }?.let { full ->
+                    _world.update { w -> w.copy(aircraft = w.aircraft.map { if (it.hex == hex) full else it }) }
+                }
+            }
+            val now = _world.value.aircraft.firstOrNull { it.hex == hex } ?: ac
+            val res = now?.let { routeFor(it) } ?: RouteResult(null, RouteStatus.NONE)
+            val info = airframeFor(now?.reg ?: hex)
+            if (selectedHex.value == hex) _details.value = AircraftDetails(hex, res.route, res.status, info, loading = false)
         }
     }
 
     fun toggleFollow() { following.value = !following.value }
 
     /** Route for an aircraft, only if it agrees with where the aircraft is and what it is doing. */
-    suspend fun routeLookup(ac: Aircraft): RouteInfo? = routeFor(ac)
+    suspend fun routeLookup(ac: Aircraft): RouteInfo? = routeFor(ac).route
 
-    private suspend fun routeFor(ac: Aircraft): RouteInfo? {
-        val cs = ac.callsign ?: return null
-        val candidates = routeCache[cs] ?: try {
-            WorldFeed.routes(cs).also { routeCache[cs] = it }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { return null }
-        return candidates.firstNotNullOfOrNull { Lookup.legFor(it, ac) }
+    class RouteResult(val route: RouteInfo?, val status: RouteStatus)
+
+    private suspend fun routeFor(ac: Aircraft): RouteResult {
+        val cs = ac.callsign ?: return RouteResult(null, RouteStatus.NONE)
+        val lookup = routeCache[cs] ?: try {
+            // a failed lookup is not cached, so it is retried next time instead of reading as "no route"
+            WorldFeed.routes(cs).also { if (!it.failed) routeCache[cs] = it }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { return RouteResult(null, RouteStatus.UNAVAILABLE) }
+        if (lookup.failed) return RouteResult(null, RouteStatus.UNAVAILABLE)
+        if (lookup.candidates.isEmpty()) return RouteResult(null, RouteStatus.NONE)
+        val leg = lookup.candidates.firstNotNullOfOrNull { Lookup.legFor(it, ac) }
+        return if (leg != null) RouteResult(leg, RouteStatus.FOUND) else RouteResult(null, RouteStatus.CONTRADICTS)
     }
 
     private suspend fun airframeFor(key: String): AircraftInfo? {
