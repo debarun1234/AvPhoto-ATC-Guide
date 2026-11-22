@@ -335,10 +335,10 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     val search: StateFlow<SearchState> = _search.asStateFlow()
 
     private class View(val center: LatLon, val radiusNm: Int, val box: GeoBox)
-    private class Fetched(val center: LatLon, val viewNm: Int, val refNm: Int, val wide: Boolean)
+    private class WorldFetch(val center: LatLon, val viewNm: Int, val refNm: Int, val wide: Boolean)
 
     private var viewport: View? = null
-    private var fetchedFor: Fetched? = null
+    private var fetchedFor: WorldFetch? = null
     private var lastWideMs = 0L
     private var worldJob: Job? = null
     private var searchJob: Job? = null
@@ -395,7 +395,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                 if (sel != null && list.none { it.hex == sel }) {
                     runCatching { WorldFeed.find(QueryKind.HEX, sel) }.getOrNull()?.firstOrNull()?.let { list = list + it }
                 }
-                fetchedFor = Fetched(v.center, v.radiusNm, if (wide && note == null) v.radiusNm else nm, wide)
+                fetchedFor = WorldFetch(v.center, v.radiusNm, if (wide && note == null) v.radiusNm else nm, wide)
                 _world.value = WorldState(list, Instant.now(), false, null, area.source, nm, wide && note == null, note)
             } catch (e: CancellationException) {
                 throw e
