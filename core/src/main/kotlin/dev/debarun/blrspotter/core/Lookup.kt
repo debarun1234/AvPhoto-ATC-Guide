@@ -96,7 +96,7 @@ object Lookup {
         val dO = Geo.distance(o, pos)
         val dD = Geo.distance(pos, d)
         val dOD = Geo.distance(o, d)
-        if (dO + dD > dOD * 1.35 + 60_000) return Fit.NO
+        if (dO + dD > dOD * 1.15 + 50_000) return Fit.NO
         val vs = ac.vsFpm
         if (!ac.onGround && vs != null) {
             if (dD < 60_000 && dD < dO && vs > 500) return Fit.NO
@@ -106,7 +106,7 @@ object Lookup {
         val gs = ac.gsKt
         if (!ac.onGround && trk != null && gs != null && gs > 150 && dO > 80_000 && dD > 80_000) {
             val diff = abs(((Geo.bearing(pos, d) - trk + 540.0) % 360.0) - 180.0)
-            if (diff > 100.0) return Fit.WRONG_WAY
+            if (diff > 45.0) return Fit.WRONG_WAY
         }
         return Fit.OK
     }

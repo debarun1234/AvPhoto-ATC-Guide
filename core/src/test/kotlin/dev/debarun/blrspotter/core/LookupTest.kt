@@ -137,4 +137,12 @@ class LookupTest {
         assertEquals(1350, Lookup.viewRadiusNm(1350 * 1852.0))
         assertEquals(250, Lookup.radiusNm(1350 * 1852.0))
     }
+
+    @Test fun rejectsStaleScheduleForCochinToAhmedabadFlight() {
+        // IGO673W: schedule data says BLR to Varanasi (Patna stands in for it here), but FR24 had it as COK-AMD, over the Kerala coast at FL327 heading 335
+        val ac = Aircraft("8018e0", "IGO673W", "VT-NOG", "A21N", null, null, 32725, false, 454.0, 335.0, 0, LatLon(12.197, 75.244), 1.0)
+        val sched = Lookup.parseStandingRoute(standing("IGO673W", "BLR", "PAT"))!!
+        assertNull(Lookup.legFor(sched, ac))
+        assertNull(Lookup.legFor(sched.copy(stops = emptyList()), ac))
+    }
 }
