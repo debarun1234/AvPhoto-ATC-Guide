@@ -24,6 +24,8 @@ import dev.debarun.blrspotter.core.OsmSnapshot
 import dev.debarun.blrspotter.core.ScoredSpot
 import dev.debarun.blrspotter.core.Shot
 import dev.debarun.blrspotter.core.ShotRequest
+import dev.debarun.blrspotter.core.Geo
+import dev.debarun.blrspotter.core.Walls
 import dev.debarun.blrspotter.core.Side
 import dev.debarun.blrspotter.core.SpotEngine
 import dev.debarun.blrspotter.core.Sun
@@ -118,6 +120,7 @@ private data class PlanKey(
     val flowMode: FlowMode, val shot: Shot, val light: dev.debarun.blrspotter.core.LightPref,
     val cls: dev.debarun.blrspotter.core.AircraftClass, val north: Boolean, val south: Boolean,
     val lensMm: Float, val goldenTop: Int, val radiusKm: Int, val keepOutM: Int, val calmKt: Int,
+    val wallFt: Int,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,7 +170,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val key = settings.map {
             PlanKey(it.flowMode, it.shot, it.light, it.aircraftClass, it.sideNorth, it.sideSouth, it.lensMm,
-                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt)
+                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt, it.wallFt)
         }.distinctUntilChanged()
         val minute = _now.map { it.epochSecond / 60 }.distinctUntilChanged()
         val a = combine(key, _plan, flowNow, forecast, snapshot) { k, p, f, fc, sn -> listOf<Any?>(k, p, f, fc.value, sn) }
@@ -214,6 +217,11 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteSpot(id: String) {
         viewModelScope.launch { savedStore.mutate { l -> l.filter { it.id != id } } }
+    }
+
+    /** Record what you saw on site: "" not checked, "ok" view confirmed, "blocked" view blocked. */
+    fun markView(id: String, view: String) {
+        viewModelScope.launch { savedStore.mutate { l -> l.map { if (it.id == id) it.copy(view = view) else it } } }
     }
 
     fun renameSpot(id: String, name: String, note: String) {
@@ -371,7 +379,10 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
         val sides = buildSet { if (k.north) add(Side.NORTH); if (k.south) add(Side.SOUTH) }
             .ifEmpty { setOf(Side.NORTH, Side.SOUTH) }
+        val wallM = k.wallFt * 0.3048
+        val walls = i.snap?.takeIf { wallM > 0 && it.aerodrome.isNotEmpty() }?.let { Walls(it.aerodrome, wallM) }
         val req = ShotRequest(
+            walls = walls,
             flow = decision.flow, sides = sides, shot = k.shot, light = k.light,
             lens = Lens("custom", k.lensMm.toDouble()), aircraft = AircraftDb.representative(k.cls), sunTimes = sunTimes,
         )
@@ -386,13 +397,21 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             candidateCache
         } else gridCache
 
+        // your on-site checks beat the model: spots near a "blocked" mark are dropped, near an "ok" mark trusted
+        val marks = i.saved.filter { it.view == "ok" || it.view == "blocked" }
+            .map { LatLon(it.lat, it.lon) to (it.view == "ok") }
+        fun marked(c: Candidate): Candidate {
+            if (marks.isEmpty()) return c
+            val m = marks.firstOrNull { Geo.distance(it.first, c.pos) <= 80.0 } ?: return c
+            return c.copy(viewOverride = m.second)
+        }
         val scored = ArrayList<ScoredSpot>()
         for ((n, c) in cands.withIndex()) {
             if (n % 400 == 0) currentCoroutineContext().ensureActive()
-            SpotEngine.evaluate(c, req)?.let(scored::add)
+            SpotEngine.evaluate(marked(c), req)?.let(scored::add)
         }
         val spots = SpotEngine.select(scored, 8)
-        val savedScores = i.saved.associate { it.id to SpotEngine.evaluate(Candidate(LatLon(it.lat, it.lon)), req) }
+        val savedScores = i.saved.associate { it.id to SpotEngine.evaluate(Candidate(LatLon(it.lat, it.lon), viewOverride = when (it.view) { "ok" -> true; "blocked" -> false; else -> null }), req) }
 
         val wx = i.forecast?.let { Weather.nearest(it, timeUsed) }?.takeIf { abs(Duration.between(it.time, timeUsed).toHours()) <= 2 }
         val el = sun.elevation
@@ -405,6 +424,8 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         }
         val notes = ArrayList<String>()
         if (snap == null) notes.add("No road data yet, so these are open-ground positions that may be inside the airport fence. Download road data in Settings for real, public places to stand.")
+        if (walls != null) notes.add("Views assume a ${k.wallFt} ft boundary wall on flat ground, and flyovers about 5 m high. Buildings and trees are not modelled. Check on site and mark the result in Saved.")
+        else if (wallM > 0) notes.add("The wall check needs road data (it uses the airport boundary). Download it in Settings.")
         if (decision.confidence == Confidence.LOW) notes.add("The runway direction is a weak call (light wind). Check the Live tab or set the flow by hand.")
         if (el < -8) notes.add("The sun is well below the horizon at this time.")
         if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a bigger radius.")

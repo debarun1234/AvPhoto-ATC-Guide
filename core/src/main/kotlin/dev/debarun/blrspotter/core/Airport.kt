@@ -79,6 +79,7 @@ enum class Shot(
     val sigma: Double,
 ) {
     HEAD_ON_APPROACH("Head-on approach", "Arrivals, nose-on down the glide path", MovementKind.ARRIVAL, 8.0, 30.0),
+    LOW_FINAL("Low final (~100 ft)", "Arrivals about 100 ft up, 200 to 500 m before the threshold", MovementKind.ARRIVAL, 25.0, 35.0),
     TOUCHDOWN("Touchdown", "Arrivals, three-quarter front at the threshold", MovementKind.ARRIVAL, 35.0, 28.0),
     ROTATION("Rotation", "Departures, three-quarter side as the nose lifts", MovementKind.DEPARTURE, 60.0, 30.0),
     CLIMB_OUT("Climb-out", "Departures, nose-on beyond the runway end", MovementKind.DEPARTURE, 12.0, 30.0);
@@ -90,6 +91,8 @@ enum class Shot(
         fun at(s: Double, h: Double) = Subject(Geo.destination(thr, hdg, s), h, hdg, s)
         return when (this) {
             HEAD_ON_APPROACH -> (1000..6000 step 250).map { d -> at(-d.toDouble(), 15.0 + d * glide) }
+            // 3 degree glide path crossing the threshold at 15 m (50 ft): 100 ft (30 m) is about 290 m out
+            LOW_FINAL -> (200..500 step 50).map { d -> at(-d.toDouble(), 15.0 + d * glide) }
             TOUCHDOWN -> (-100..700 step 100).map { s ->
                 at(s.toDouble(), if (s < 0) 15.0 + (-s) * glide else 0.0)
             }

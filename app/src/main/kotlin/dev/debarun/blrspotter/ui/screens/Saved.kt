@@ -32,6 +32,7 @@ import dev.debarun.blrspotter.core.LatLon
 import dev.debarun.blrspotter.data.SavedSpot
 import dev.debarun.blrspotter.ui.Fmt
 import dev.debarun.blrspotter.ui.components.Note
+import dev.debarun.blrspotter.ui.components.ChipRow
 import dev.debarun.blrspotter.ui.components.ScoreBadge
 import dev.debarun.blrspotter.ui.components.SpotterCard
 
@@ -83,6 +84,12 @@ fun SavedScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
                     Text("Too close to the action for this shot.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (sp.note.isNotBlank()) Text(sp.note, style = MaterialTheme.typography.bodySmall)
+                Text("View over the airport wall, checked on site", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChipRow(
+                    listOf("", "ok", "blocked"), sp.view,
+                    { when (it) { "ok" -> "View confirmed"; "blocked" -> "View blocked"; else -> "Not checked" } },
+                    { vm.markView(sp.id, it) },
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { openNavigation(ctx, sp.lat, sp.lon, sp.name) }) { Text("Navigate") }
                     FilledTonalButton(onClick = { vm.focus.value = pos; goMap() }) { Text("On map") }

@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +40,7 @@ import dev.debarun.blrspotter.data.ThemeMode
 import dev.debarun.blrspotter.ui.components.ChipRow
 import dev.debarun.blrspotter.ui.components.Note
 import dev.debarun.blrspotter.ui.components.Segmented
+import dev.debarun.blrspotter.ui.components.SpotterSlider
 import dev.debarun.blrspotter.ui.components.SpotterCard
 import java.text.DateFormat
 import java.util.Date
@@ -73,7 +73,7 @@ private fun SliderRow(title: String, valueText: String, value: Float, range: Clo
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(valueText, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(value, onChange, valueRange = range, steps = steps)
+        SpotterSlider(value, onChange, range, steps = steps)
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -135,6 +135,11 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
                     "Keep-out from runways and taxiways", "${s.keepOutM} m", s.keepOutM.toFloat(), 150f..600f, 8,
                     { v -> vm.update { it.copy(keepOutM = (v / 50).roundToInt() * 50) } },
                     "Positions closer than this to the airfield are never suggested. The airport boundary is excluded too.",
+                )
+                SliderRow(
+                    "Airport boundary wall", if (s.wallFt == 0) "Ignore" else "${s.wallFt} ft", s.wallFt.toFloat(), 0f..25f, 24,
+                    { v -> vm.update { it.copy(wallFt = v.roundToInt()) } },
+                    "Spots are dropped or marked down when the wall would hide the aircraft. Flat ground is assumed. Needs road data.",
                 )
                 Text("Road data", style = MaterialTheme.typography.bodyLarge)
                 Text(

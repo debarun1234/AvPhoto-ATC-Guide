@@ -22,6 +22,10 @@ data class Candidate(
     val roadName: String? = null,
     val highway: String? = null,
     val publicRoad: Boolean = true,
+    /** Height of the standing surface above the ground beside it (flyover or bridge deck), metres. */
+    val elevatedM: Double = 0.0,
+    /** On-site check by the photographer: true = view confirmed, false = view blocked, null = not checked. */
+    val viewOverride: Boolean? = null,
 )
 
 data class ShotRequest(
@@ -35,6 +39,8 @@ data class ShotRequest(
     val sunTimes: List<Instant>,
     /** Closest allowed distance to the subject, metres. */
     val minSubjectDistM: Double = 150.0,
+    /** Boundary wall used for the sight-line check; null skips the check. */
+    val walls: Walls? = null,
 )
 
 data class ScoredSpot(
@@ -58,9 +64,15 @@ data class ScoredSpot(
     val sunElevation: Double,
     /** Unrounded blend of the factors, used only to order spots whose rounded scores tie. */
     val raw: Double = 0.0,
+    /** Share of the aircraft's height visible over the boundary wall, percent. */
+    val viewPct: Int = 100,
+    val viewConfirmed: Boolean = false,
 )
 
 object SpotEngine {
+    /** Below this share of the aircraft visible over the wall, a position is treated as blocked. */
+    const val MIN_VISIBLE = 0.3
+
     private fun gauss(dx: Double, sigma: Double) = exp(-(dx * dx) / (2 * sigma * sigma))
 
     internal fun lightScore(look: Double, sunAz: Double, pref: LightPref): Double {
@@ -96,6 +108,7 @@ object SpotEngine {
 
     /** Best result for a single standing position, or null if nothing workable. */
     fun evaluate(c: Candidate, req: ShotRequest): ScoredSpot? {
+        if (c.viewOverride == false) return null
         val suns = req.sunTimes.map { Sun.position(it, Blr.arp) }
         var best: ScoredSpot? = null
         var bestRaw = -1.0
@@ -113,10 +126,18 @@ object SpotEngine {
                 val light = suns.map { lightScore(look, it.azimuth, req.light) }.average()
                 val elev = Geo.deg(atan(s.heightM / d))
                 val comfort = comfortScore(elev)
-                val raw = exp(
+                val base = exp(
                     0.40 * ln(light + 0.02) + 0.30 * ln(angle + 0.02) +
                         0.22 * ln(size + 0.02) + 0.08 * ln(comfort + 0.02)
                 )
+                if (base <= bestRaw) continue   // the wall can only lower a score, so skip the sight-line maths
+                var vis = 1.0
+                val walls = req.walls
+                if (walls != null && c.viewOverride != true) {
+                    vis = walls.visibleFraction(c.pos, EYE_HEIGHT_M + c.elevatedM, s.pos, s.heightM, s.heightM + req.aircraft.heightM)
+                    if (vis < MIN_VISIBLE) continue
+                }
+                val raw = base * vis.pow(1.5)
                 if (raw > bestRaw) {
                     bestRaw = raw
                     val mid = suns[suns.size / 2]
@@ -130,7 +151,7 @@ object SpotEngine {
                         subjectDistM = d, lookBearing = look, aspectDeg = aspect,
                         fillPct = (fill * 100).roundToInt(), subjectAlongM = s.alongM,
                         elevationDeg = elev, sunAzimuth = mid.azimuth, sunElevation = mid.elevation,
-                        raw = raw,
+                        raw = raw, viewPct = (vis * 100).roundToInt(), viewConfirmed = c.viewOverride == true,
                     )
                 }
             }

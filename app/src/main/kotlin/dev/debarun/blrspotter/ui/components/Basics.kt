@@ -1,5 +1,16 @@
 package dev.debarun.blrspotter.ui.components
 
+
+
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.compose.material3.rememberSliderState
+
+import androidx.compose.material3.Slider
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,5 +150,24 @@ fun Note(text: String, modifier: Modifier = Modifier, warn: Boolean = false) {
         text,
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c).padding(12.dp),
         style = MaterialTheme.typography.bodySmall, color = f,
+    )
+}
+
+/** Controlled slider built on SliderState (the non-deprecated Material 3 API). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpotterSlider(
+    value: Float,
+    onChange: (Float) -> Unit,
+    range: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    steps: Int = 0,
+) {
+    val state = rememberSliderState(value, steps, range)
+    LaunchedEffect(value) { if (state.value != value) state.value = value }
+    Slider(
+        state = state,
+        onValueChange = { state.value = it; onChange(it) },
+        modifier = modifier,
     )
 }

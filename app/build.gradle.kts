@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "dev.debarun.blrspotter"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "dev.debarun.blrspotter"

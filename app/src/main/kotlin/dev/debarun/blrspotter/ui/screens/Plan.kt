@@ -1,5 +1,7 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.SpotterSlider
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -110,9 +111,9 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
                         ChipRow(SlotMode.entries, input.slot, { it.label }, { vm.setSlot(it) })
                         if (input.slot == SlotMode.CUSTOM) {
                             Text("Time: ${Fmt.minutesOfDay(input.customMinutes, s)}", style = MaterialTheme.typography.bodyMedium)
-                            Slider(
-                                value = input.customMinutes.toFloat(), onValueChange = { vm.setCustomMinutes((it / 5).toInt() * 5) },
-                                valueRange = 240f..1260f,
+                            SpotterSlider(
+                                value = input.customMinutes.toFloat(), onChange = { vm.setCustomMinutes((it / 5).toInt() * 5) },
+                                range = 240f..1260f,
                             )
                         }
 
@@ -240,6 +241,7 @@ private fun SpotCard(rank: Int, sp: ScoredSpot, s: Settings, ctx: android.conten
                 )
             }
             if (!sp.publicRoad) Pill("Check access")
+            if (sp.viewConfirmed) Pill("View confirmed") else if (sp.viewPct < 100) Pill("~${sp.viewPct}% above the wall")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MiniBar("Light", sp.lightScore, Modifier.weight(1f))

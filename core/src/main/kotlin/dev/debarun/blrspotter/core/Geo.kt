@@ -74,6 +74,17 @@ object Geo {
         fun toLatLon(p: Xy) = LatLon(origin.lat + p.y / ky, origin.lon + p.x / kx)
     }
 
+    /** Fraction along a->b (0..1) where it crosses segment c->d, or null if it does not. */
+    fun segmentCrossing(a: Xy, b: Xy, c: Xy, d: Xy): Double? {
+        val rx = b.x - a.x; val ry = b.y - a.y
+        val sx = d.x - c.x; val sy = d.y - c.y
+        val den = rx * sy - ry * sx
+        if (den == 0.0) return null
+        val t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den
+        val u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den
+        return if (t in 0.0..1.0 && u in 0.0..1.0) t else null
+    }
+
     fun distToSegment(p: Xy, a: Xy, b: Xy): Double {
         val dx = b.x - a.x
         val dy = b.y - a.y

@@ -19,7 +19,13 @@ data class OsmRoad(
     val access: String?,
     val service: String?,
     val points: List<LatLon>,
-)
+    val bridge: String? = null,
+    val layer: Int? = null,
+) {
+    /** A flyover or viaduct that lifts the viewer clear of ground-level walls. Plain culverts and small bridges do not count. */
+    val elevated: Boolean
+        get() = bridge != null && bridge != "no" && ((layer ?: 0) >= 1 || bridge == "viaduct")
+}
 
 data class OsmAeroLine(val kind: String, val points: List<LatLon>)
 
@@ -72,7 +78,7 @@ object Osm {
                 val aw = e.tag("aeroway")
                 if (hw != null) {
                     val g = geometry(e)
-                    if (g.size >= 2) roads[id] = OsmRoad(id, e.tag("name"), hw, e.tag("access"), e.tag("service"), g)
+                    if (g.size >= 2) roads[id] = OsmRoad(id, e.tag("name"), hw, e.tag("access"), e.tag("service"), g, e.tag("bridge"), e.tag("layer")?.toIntOrNull())
                 } else if (aw != null) {
                     if (aw == "aerodrome") {
                         val g = geometry(e)
@@ -158,7 +164,12 @@ object Osm {
                     val f = t / len
                     val p = Xy(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
                     if (hypot(p.x, p.y) <= radiusM && poly.none { Geo.pointInPolygon(p, it) } && !tooClose(p)) {
-                        out.add(Candidate(loc.toLatLon(p), r.name, r.highway, publicRoad = r.highway in mainClasses))
+                        out.add(
+                            Candidate(
+                                loc.toLatLon(p), r.name, r.highway, publicRoad = r.highway in mainClasses,
+                                elevatedM = if (r.elevated) ELEVATED_DECK_M else 0.0,
+                            ),
+                        )
                     }
                     t += stepM
                 }

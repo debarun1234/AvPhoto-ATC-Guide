@@ -10,7 +10,16 @@ data class AircraftSpec(
     val spanM: Double,
     val lengthM: Double,
     val cls: AircraftClass,
-)
+) {
+    /** Approximate overall height (tail fin top above the wheels), by class. Used for sight-line checks only. */
+    val heightM: Double
+        get() = when (cls) {
+            AircraftClass.NARROWBODY -> 12.0
+            AircraftClass.WIDEBODY -> 17.0
+            AircraftClass.REGIONAL -> 8.0
+            AircraftClass.OTHER -> 12.0
+        }
+}
 
 /** Approximate manufacturer dimensions for types seen at BLR. Good enough for framing maths. */
 object AircraftDb {

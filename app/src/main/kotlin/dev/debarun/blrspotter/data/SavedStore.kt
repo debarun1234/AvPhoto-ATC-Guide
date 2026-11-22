@@ -22,6 +22,8 @@ data class SavedSpot(
     val lon: Double,
     val note: String,
     val createdMs: Long,
+    /** On-site check of the view over the airport wall: "" not checked, "ok" confirmed, "blocked" blocked. */
+    val view: String = "",
 )
 
 private val Context.savedStore by preferencesDataStore(name = "saved_spots")
@@ -43,6 +45,7 @@ class SavedStore(private val ctx: Context) {
                     lon = o["lon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null,
                     note = o["note"]?.jsonPrimitive?.content ?: "",
                     createdMs = o["created"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    view = o["view"]?.jsonPrimitive?.content ?: "",
                 )
             }
         }.getOrDefault(emptyList())
@@ -55,6 +58,7 @@ class SavedStore(private val ctx: Context) {
                     "id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name),
                     "lat" to JsonPrimitive(it.lat), "lon" to JsonPrimitive(it.lon),
                     "note" to JsonPrimitive(it.note), "created" to JsonPrimitive(it.createdMs),
+                    "view" to JsonPrimitive(it.view),
                 ),
             )
         },
