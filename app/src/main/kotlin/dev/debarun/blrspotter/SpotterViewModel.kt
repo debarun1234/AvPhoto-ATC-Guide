@@ -1,0 +1,419 @@
+package dev.debarun.blrspotter
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.debarun.blrspotter.core.Adsb
+import dev.debarun.blrspotter.core.AircraftDb
+import dev.debarun.blrspotter.core.Aircraft
+import dev.debarun.blrspotter.core.Blr
+import dev.debarun.blrspotter.core.Candidate
+import dev.debarun.blrspotter.core.Confidence
+import dev.debarun.blrspotter.core.Flow
+import dev.debarun.blrspotter.core.FlowDecision
+import dev.debarun.blrspotter.core.FlowEstimate
+import dev.debarun.blrspotter.core.FlowPredictor
+import dev.debarun.blrspotter.core.FlowSource
+import dev.debarun.blrspotter.core.HourlyWx
+import dev.debarun.blrspotter.core.Lens
+import dev.debarun.blrspotter.core.LatLon
+import dev.debarun.blrspotter.core.Metar
+import dev.debarun.blrspotter.core.Movement
+import dev.debarun.blrspotter.core.Osm
+import dev.debarun.blrspotter.core.OsmSnapshot
+import dev.debarun.blrspotter.core.ScoredSpot
+import dev.debarun.blrspotter.core.Shot
+import dev.debarun.blrspotter.core.ShotRequest
+import dev.debarun.blrspotter.core.Side
+import dev.debarun.blrspotter.core.SpotEngine
+import dev.debarun.blrspotter.core.Sun
+import dev.debarun.blrspotter.core.Traffic
+import dev.debarun.blrspotter.core.Weather
+import dev.debarun.blrspotter.data.FlowMode
+import dev.debarun.blrspotter.data.Net
+import dev.debarun.blrspotter.data.OsmStore
+import dev.debarun.blrspotter.data.SavedSpot
+import dev.debarun.blrspotter.data.SavedStore
+import dev.debarun.blrspotter.data.Settings
+import dev.debarun.blrspotter.data.SettingsRepo
+import dev.debarun.blrspotter.data.SlotMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.util.UUID
+import kotlin.math.abs
+
+data class Fetched<T>(
+    val value: T? = null,
+    val at: Instant? = null,
+    val error: String? = null,
+    val busy: Boolean = false,
+)
+
+data class TrafficSnapshot(
+    val aircraft: List<Aircraft>,
+    val moves: List<Movement>,
+    val flow: FlowEstimate?,
+)
+
+data class RoadsState(
+    val have: Int = 0,
+    val total: Int = 0,
+    val busy: Boolean = false,
+    val done: Int = 0,
+    val todo: Int = 0,
+    val failed: Int = 0,
+    val updatedMs: Long? = null,
+    val message: String? = null,
+)
+
+data class PlanInput(
+    val date: LocalDate,
+    val slot: SlotMode = SlotMode.NEXT,
+    val customMinutes: Int = 17 * 60 + 30,
+)
+
+data class PlanResult(
+    val date: LocalDate,
+    val day: Sun.Day,
+    val window: Sun.Window?,
+    val timeUsed: Instant,
+    val sun: Sun.Position,
+    val lightLabel: String,
+    val flow: FlowDecision,
+    val flowFromForecast: Boolean,
+    val spots: List<ScoredSpot>,
+    val usingRoads: Boolean,
+    val candidateCount: Int,
+    val cloudPct: Double?,
+    val skyText: String?,
+    val savedScores: Map<String, ScoredSpot?>,
+    val request: ShotRequest,
+    val notes: List<String>,
+)
+
+private data class PlanKey(
+    val flowMode: FlowMode, val shot: Shot, val light: dev.debarun.blrspotter.core.LightPref,
+    val cls: dev.debarun.blrspotter.core.AircraftClass, val north: Boolean, val south: Boolean,
+    val lensMm: Float, val goldenTop: Int, val radiusKm: Int, val keepOutM: Int, val calmKt: Int,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpotterViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = SettingsRepo(app)
+    private val savedStore = SavedStore(app)
+    private val osm = OsmStore(File(app.filesDir, "osm"))
+
+    val settings: StateFlow<Settings> = repo.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+    val saved: StateFlow<List<SavedSpot>> = savedStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _now = MutableStateFlow(Instant.now())
+    val now: StateFlow<Instant> = _now.asStateFlow()
+
+    private val _metar = MutableStateFlow(Fetched<Metar>())
+    val metar: StateFlow<Fetched<Metar>> = _metar.asStateFlow()
+    private val _forecast = MutableStateFlow(Fetched<List<HourlyWx>>())
+    val forecast: StateFlow<Fetched<List<HourlyWx>>> = _forecast.asStateFlow()
+    private val _traffic = MutableStateFlow(Fetched<TrafficSnapshot>())
+    val traffic: StateFlow<Fetched<TrafficSnapshot>> = _traffic.asStateFlow()
+    private val _roads = MutableStateFlow(RoadsState())
+    val roads: StateFlow<RoadsState> = _roads.asStateFlow()
+    private val snapshot = MutableStateFlow<OsmSnapshot?>(null)
+
+    private val _plan = MutableStateFlow(PlanInput(LocalDate.now(Blr.zone)))
+    val planInput: StateFlow<PlanInput> = _plan.asStateFlow()
+
+    /** Position the map should centre on when it opens (set by "Show on map"). */
+    val focus = MutableStateFlow<LatLon?>(null)
+
+    val ready: Boolean get() = settings.value.loaded
+
+    val flowNow: StateFlow<FlowDecision> = combine(settings, traffic, metar) { s, t, m ->
+        val manual = when (s.flowMode) { FlowMode.EAST -> Flow.EAST; FlowMode.WEST -> Flow.WEST; FlowMode.AUTO -> null }
+        val mv = m.value
+        val call = mv?.let { FlowPredictor.fromWind(it.windDir?.toDouble(), it.windKt.toDouble(), s.calmKt.toDouble()) }
+        val text = mv?.let { "Wind ${it.windDir?.let { d -> "%03d".format(d) } ?: "variable"}° ${it.windKt} kt" }
+        FlowPredictor.now(manual, t.value?.flow, call, text)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FlowDecision(Flow.EAST, Confidence.LOW, FlowSource.DEFAULT, "Loading"))
+
+    private var candidateKey: Triple<OsmSnapshot?, Int, Int>? = null
+    private var candidateCache: List<Candidate> = emptyList()
+    private val gridCache: List<Candidate> by lazy { SpotEngine.gridCandidates() }
+
+    val planResult: StateFlow<PlanResult?>
+
+    init {
+        val key = settings.map {
+            PlanKey(it.flowMode, it.shot, it.light, it.aircraftClass, it.sideNorth, it.sideSouth, it.lensMm,
+                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt)
+        }.distinctUntilChanged()
+        val minute = _now.map { it.epochSecond / 60 }.distinctUntilChanged()
+        val a = combine(key, _plan, flowNow, forecast, snapshot) { k, p, f, fc, sn -> listOf<Any?>(k, p, f, fc.value, sn) }
+        planResult = combine(a, saved, minute) { l, sv, _ ->
+            @Suppress("UNCHECKED_CAST")
+            Inputs(l[0] as PlanKey, l[1] as PlanInput, l[2] as FlowDecision, l[3] as List<HourlyWx>?, l[4] as OsmSnapshot?, sv)
+        }.mapLatest { compute(it) }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+        reloadRoads()
+        viewModelScope.launch { while (true) { delay(30_000); _now.value = Instant.now() } }
+        viewModelScope.launch { while (true) { refreshMetar(); delay(10 * 60_000L) } }
+        viewModelScope.launch { while (true) { refreshForecast(); delay(60 * 60_000L) } }
+    }
+
+    private class Inputs(
+        val key: PlanKey, val input: PlanInput, val flowNow: FlowDecision,
+        val forecast: List<HourlyWx>?, val snap: OsmSnapshot?, val saved: List<SavedSpot>,
+    )
+
+    // ---------------------------------------------------------------- settings & plan
+
+    fun update(transform: (Settings) -> Settings) {
+        viewModelScope.launch { repo.save(transform(settings.value)) }
+    }
+
+    fun setDate(d: LocalDate) = _plan.update { it.copy(date = d) }
+    fun setSlot(s: SlotMode) = _plan.update { it.copy(slot = s) }
+    fun setCustomMinutes(m: Int) = _plan.update { it.copy(customMinutes = m, slot = SlotMode.CUSTOM) }
+
+    fun finishOnboarding() = update { it.copy(onboarded = true) }
+
+    fun resetAll() {
+        viewModelScope.launch { repo.resetAll() }
+    }
+
+    // ---------------------------------------------------------------- saved spots
+
+    fun saveSpot(name: String, pos: LatLon, note: String = "") {
+        viewModelScope.launch {
+            savedStore.mutate { it + SavedSpot(UUID.randomUUID().toString(), name.ifBlank { "Spot" }, pos.lat, pos.lon, note, System.currentTimeMillis()) }
+        }
+    }
+
+    fun deleteSpot(id: String) {
+        viewModelScope.launch { savedStore.mutate { l -> l.filter { it.id != id } } }
+    }
+
+    fun renameSpot(id: String, name: String, note: String) {
+        viewModelScope.launch { savedStore.mutate { l -> l.map { if (it.id == id) it.copy(name = name.ifBlank { it.name }, note = note) else it } } }
+    }
+
+    // ---------------------------------------------------------------- live data
+
+    fun refreshMetar() {
+        if (_metar.value.busy) return
+        viewModelScope.launch {
+            _metar.update { it.copy(busy = true) }
+            try {
+                val m = Weather.parseMetar(Net.get(Weather.METAR_URL)) ?: error("No report for VOBL")
+                _metar.value = Fetched(m, Instant.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _metar.update { it.copy(busy = false, error = e.message ?: "Could not load weather report") }
+            }
+        }
+    }
+
+    fun refreshForecast() {
+        if (_forecast.value.busy) return
+        viewModelScope.launch {
+            _forecast.update { it.copy(busy = true) }
+            try {
+                val l = Weather.parseForecast(Net.get(Weather.forecastUrl()))
+                if (l.isEmpty()) error("Empty forecast")
+                _forecast.value = Fetched(l, Instant.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _forecast.update { it.copy(busy = false, error = e.message ?: "Could not load forecast") }
+            }
+        }
+    }
+
+    fun refreshTraffic() {
+        if (_traffic.value.busy) return
+        viewModelScope.launch {
+            _traffic.update { it.copy(busy = true) }
+            try {
+                val url = "https://api.adsb.lol/v2/point/${Blr.arp.lat}/${Blr.arp.lon}/40"
+                val list = Adsb.parse(Net.get(url))
+                val moves = Traffic.classify(list)
+                _traffic.value = Fetched(TrafficSnapshot(list, moves, Traffic.inferFlow(moves)), Instant.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _traffic.update { it.copy(busy = false, error = e.message ?: "Could not load live traffic") }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- road data
+
+    private var downloadJob: Job? = null
+
+    fun reloadRoads() {
+        viewModelScope.launch {
+            val r = settings.value.radiusKm
+            val (have, total) = osm.coverage(r)
+            snapshot.value = osm.snapshot(r)
+            _roads.update { it.copy(have = have, total = total, updatedMs = osm.lastUpdatedMs()) }
+        }
+    }
+
+    fun downloadRoads(force: Boolean = false) {
+        if (downloadJob?.isActive == true) return
+        downloadJob = viewModelScope.launch {
+            val radius = settings.value.radiusKm
+            _roads.update { it.copy(busy = true, message = null, done = 0, todo = 0, failed = 0) }
+            try {
+                val p = osm.download(radius, force) { pr ->
+                    _roads.update { it.copy(done = pr.done, todo = pr.total, failed = pr.failed) }
+                }
+                val (have, total) = osm.coverage(radius)
+                snapshot.value = osm.snapshot(radius)
+                _roads.update {
+                    it.copy(
+                        busy = false, have = have, total = total, updatedMs = osm.lastUpdatedMs(),
+                        message = if (p.failed == 0) "Road data is up to date" else "${p.failed} part(s) could not be downloaded. Try again later.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                _roads.update { it.copy(busy = false) }
+                throw e
+            } catch (e: Exception) {
+                _roads.update { it.copy(busy = false, message = e.message ?: "Download failed") }
+            }
+        }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+    }
+
+    fun clearRoads() {
+        downloadJob?.cancel()
+        osm.clear()
+        snapshot.value = null
+        val (have, total) = osm.coverage(settings.value.radiusKm)
+        _roads.value = RoadsState(have = have, total = total, message = "Road data removed")
+    }
+
+    // ---------------------------------------------------------------- the planner
+
+    private suspend fun compute(i: Inputs): PlanResult {
+        val k = i.key
+        val zone = Blr.zone
+        val nowI = Instant.now()
+        val today = LocalDate.now(zone)
+        fun dayOf(d: LocalDate) = Sun.day(d, zone, Blr.arp, k.goldenTop.toDouble())
+
+        var date = i.input.date
+        var day = dayOf(date)
+        val golden = day.windows.filter { it.kind == Sun.Kind.GOLDEN_MORNING || it.kind == Sun.Kind.GOLDEN_EVENING }
+        val window: Sun.Window? = when (i.input.slot) {
+            SlotMode.NEXT ->
+                if (date == today) {
+                    golden.firstOrNull { it.end.isAfter(nowI) } ?: run {
+                        date = today.plusDays(1); day = dayOf(date); day.window(Sun.Kind.GOLDEN_MORNING)
+                    }
+                } else day.window(Sun.Kind.GOLDEN_MORNING)
+            SlotMode.MORNING -> day.window(Sun.Kind.GOLDEN_MORNING)
+            SlotMode.EVENING -> day.window(Sun.Kind.GOLDEN_EVENING)
+            SlotMode.CUSTOM -> null
+        }
+        val timeUsed: Instant = window?.mid()
+            ?: ZonedDateTime.of(date, LocalTime.of(i.input.customMinutes / 60, i.input.customMinutes % 60), zone).toInstant()
+        val sunTimes: List<Instant> = if (window != null) {
+            val span = Duration.between(window.start, window.end)
+            listOf(window.start.plus(span.multipliedBy(15).dividedBy(100)), window.mid(), window.end.minus(span.multipliedBy(15).dividedBy(100)))
+        } else listOf(timeUsed.minusSeconds(600), timeUsed, timeUsed.plusSeconds(600))
+        val sun = Sun.position(timeUsed, Blr.arp)
+
+        // which way the airport will be running at that time
+        val manual = when (k.flowMode) { FlowMode.EAST -> Flow.EAST; FlowMode.WEST -> Flow.WEST; FlowMode.AUTO -> null }
+        var fromForecast = false
+        val decision: FlowDecision = when {
+            manual != null -> FlowPredictor.forecast(manual, null, null)
+            abs(Duration.between(nowI, timeUsed).toMinutes()) <= 75 -> i.flowNow
+            else -> {
+                val wx = i.forecast?.let { Weather.nearest(it, timeUsed) }
+                    ?.takeIf { abs(Duration.between(it.time, timeUsed).toHours()) <= 3 }
+                if (wx != null) {
+                    fromForecast = true
+                    val call = FlowPredictor.fromWind(wx.windDir, wx.windKt, k.calmKt.toDouble())
+                    FlowPredictor.forecast(null, call, "Forecast wind %03d° %d kt".format(wx.windDir.toInt(), wx.windKt.toInt()))
+                } else i.flowNow.copy(note = "No forecast for that time; using the current flow")
+            }
+        }
+
+        val sides = buildSet { if (k.north) add(Side.NORTH); if (k.south) add(Side.SOUTH) }
+            .ifEmpty { setOf(Side.NORTH, Side.SOUTH) }
+        val req = ShotRequest(
+            flow = decision.flow, sides = sides, shot = k.shot, light = k.light,
+            lens = Lens("custom", k.lensMm.toDouble()), aircraft = AircraftDb.representative(k.cls), sunTimes = sunTimes,
+        )
+
+        val snap = i.snap
+        val cands: List<Candidate> = if (snap != null) {
+            val ck = Triple(snap, k.radiusKm, k.keepOutM)
+            if (candidateKey != ck) {
+                candidateCache = Osm.candidates(snap, k.radiusKm * 1000.0, k.keepOutM.toDouble(), 80.0)
+                candidateKey = ck
+            }
+            candidateCache
+        } else gridCache
+
+        val scored = ArrayList<ScoredSpot>()
+        for ((n, c) in cands.withIndex()) {
+            if (n % 400 == 0) currentCoroutineContext().ensureActive()
+            SpotEngine.evaluate(c, req)?.let(scored::add)
+        }
+        val spots = SpotEngine.select(scored, 8)
+        val savedScores = i.saved.associate { it.id to SpotEngine.evaluate(Candidate(LatLon(it.lat, it.lon)), req) }
+
+        val wx = i.forecast?.let { Weather.nearest(it, timeUsed) }?.takeIf { abs(Duration.between(it.time, timeUsed).toHours()) <= 2 }
+        val el = sun.elevation
+        val lightLabel = when {
+            el < -8 -> "Dark"
+            el < -4 -> "Blue hour"
+            el < k.goldenTop -> "Golden hour"
+            el < 15 -> "Soft light"
+            else -> "Harsh light"
+        }
+        val notes = ArrayList<String>()
+        if (snap == null) notes.add("No road data yet, so these are open-ground positions that may be inside the airport fence. Download road data in Settings for real, public places to stand.")
+        if (decision.confidence == Confidence.LOW) notes.add("The runway direction is a weak call (light wind). Check the Live tab or set the flow by hand.")
+        if (el < -8) notes.add("The sun is well below the horizon at this time.")
+        if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a bigger radius.")
+
+        return PlanResult(
+            date = date, day = day, window = window, timeUsed = timeUsed, sun = sun, lightLabel = lightLabel,
+            flow = decision, flowFromForecast = fromForecast, spots = spots, usingRoads = snap != null,
+            candidateCount = cands.size, cloudPct = wx?.cloudPct, skyText = wx?.let { Weather.skyOutlook(it.cloudPct) },
+            savedScores = savedScores, request = req, notes = notes,
+        )
+    }
+}
