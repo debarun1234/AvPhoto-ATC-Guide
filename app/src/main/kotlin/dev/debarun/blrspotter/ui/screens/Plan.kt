@@ -3,6 +3,9 @@ package dev.debarun.blrspotter.ui.screens
 import dev.debarun.blrspotter.ui.components.SpotterSlider
 
 import androidx.compose.animation.AnimatedVisibility
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,6 +76,11 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val input by vm.planInput.collectAsStateWithLifecycle()
     val plan by vm.planResult.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    var showProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(progress != null) {
+        if (progress != null) { delay(250); showProgress = true } else showProgress = false
+    }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var setupOpen by rememberSaveable { mutableStateOf(true) }
@@ -158,6 +166,17 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
             }
         }
 
+        progress?.takeIf { showProgress }?.let { pr ->
+            item {
+                SpotterCard {
+                    Text(pr.label, style = MaterialTheme.typography.titleSmall)
+                    LinearProgressIndicator(progress = { pr.fraction }, Modifier.fillMaxWidth())
+                    pr.done.takeLast(4).forEach {
+                        Text("✓ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         val p: PlanResult? = plan
         if (p == null) {
             item { Text("Working it out…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp)) }

@@ -116,6 +116,9 @@ data class PlanResult(
     val notes: List<String>,
 )
 
+/** What the planner is doing right now, for the progress card on the Plan screen. */
+data class PlanProgress(val label: String, val fraction: Float, val done: List<String>)
+
 private data class PlanKey(
     val flowMode: FlowMode, val shot: Shot, val light: dev.debarun.blrspotter.core.LightPref,
     val cls: dev.debarun.blrspotter.core.AircraftClass, val north: Boolean, val south: Boolean,
@@ -166,6 +169,9 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     private val gridCache: List<Candidate> by lazy { SpotEngine.gridCandidates() }
 
     val planResult: StateFlow<PlanResult?>
+
+    private val _progress = MutableStateFlow<PlanProgress?>(null)
+    val progress: StateFlow<PlanProgress?> = _progress
 
     init {
         val key = settings.map {
@@ -333,6 +339,12 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun compute(i: Inputs): PlanResult {
         val k = i.key
+        val done = ArrayList<String>()
+        fun step(label: String, fraction: Float, finished: String? = null) {
+            if (finished != null) done.add(finished)
+            _progress.value = PlanProgress(label, fraction, done.toList())
+        }
+        step("Working out the light", 0.05f)
         val zone = Blr.zone
         val nowI = Instant.now()
         val today = LocalDate.now(zone)
@@ -359,6 +371,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             listOf(window.start.plus(span.multipliedBy(15).dividedBy(100)), window.mid(), window.end.minus(span.multipliedBy(15).dividedBy(100)))
         } else listOf(timeUsed.minusSeconds(600), timeUsed, timeUsed.plusSeconds(600))
         val sun = Sun.position(timeUsed, Blr.arp)
+        step("Checking which runway is in use", 0.15f, "Sun and golden-hour times")
 
         // which way the airport will be running at that time
         val manual = when (k.flowMode) { FlowMode.EAST -> Flow.EAST; FlowMode.WEST -> Flow.WEST; FlowMode.AUTO -> null }
@@ -379,6 +392,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
         val sides = buildSet { if (k.north) add(Side.NORTH); if (k.south) add(Side.SOUTH) }
             .ifEmpty { setOf(Side.NORTH, Side.SOUTH) }
+        step("Preparing places to stand", 0.25f, "Runway direction: ${decision.flow.label}")
         val wallM = k.wallFt * 0.3048
         val walls = i.snap?.takeIf { wallM > 0 && it.aerodrome.isNotEmpty() }?.let { Walls(it.aerodrome, wallM) }
         val req = ShotRequest(
@@ -397,6 +411,10 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             candidateCache
         } else gridCache
 
+        step(
+            "Scoring places", 0.3f,
+            "${cands.size} places to stand" + if (snap != null) " from road data" else " (open ground, no road data)",
+        )
         // your on-site checks beat the model: spots near a "blocked" mark are dropped, near an "ok" mark trusted
         val marks = i.saved.filter { it.view == "ok" || it.view == "blocked" }
             .map { LatLon(it.lat, it.lon) to (it.view == "ok") }
@@ -407,9 +425,16 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         }
         val scored = ArrayList<ScoredSpot>()
         for ((n, c) in cands.withIndex()) {
-            if (n % 400 == 0) currentCoroutineContext().ensureActive()
+            if (n % 400 == 0) {
+                currentCoroutineContext().ensureActive()
+                _progress.value = PlanProgress(
+                    "Scoring places · $n of ${cands.size}" + if (walls != null) " · checking the wall" else "",
+                    0.3f + 0.6f * n / cands.size.coerceAtLeast(1), done.toList(),
+                )
+            }
             SpotEngine.evaluate(marked(c), req)?.let(scored::add)
         }
+        step("Picking the best spots", 0.93f, "Scored ${scored.size} places")
         val spots = SpotEngine.select(scored, 8)
         val savedScores = i.saved.associate { it.id to SpotEngine.evaluate(Candidate(LatLon(it.lat, it.lon), viewOverride = when (it.view) { "ok" -> true; "blocked" -> false; else -> null }), req) }
 
@@ -430,6 +455,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         if (el < -8) notes.add("The sun is well below the horizon at this time.")
         if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a bigger radius.")
 
+        _progress.value = null
         return PlanResult(
             date = date, day = day, window = window, timeUsed = timeUsed, sun = sun, lightLabel = lightLabel,
             flow = decision, flowFromForecast = fromForecast, spots = spots, usingRoads = snap != null,
