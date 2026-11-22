@@ -23,6 +23,7 @@ object WorldFeed {
     private const val LOL = "https://api.adsb.lol"
     private const val FI = "https://opendata.adsb.fi/api"
     private const val DB = "https://api.adsbdb.com/v0"
+    private const val STANDING = "https://vrs-standing-data.adsb.lol/routes"
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun num(d: Double) = String.format(Locale.US, "%.4f", d)
@@ -74,8 +75,23 @@ object WorldFeed {
         }
     }
 
-    /** Scheduled route for a callsign, or null when unknown. */
-    suspend fun route(callsign: String): RouteInfo? = db("$DB/callsign/${enc(callsign)}") { Lookup.parseRoute(it) }
+    /**
+     * Candidate scheduled routes for a callsign, best source first: the adsb.lol standing-data set, then adsbdb.
+     * Callsigns get reused for different legs and either source can be stale, so the caller must check each
+     * candidate against the aircraft with [Lookup.legFor] before showing it.
+     */
+    suspend fun routes(callsign: String): List<RouteInfo> {
+        val cs = callsign.trim().uppercase()
+        if (cs.length < 3 || !cs.all { it.isLetterOrDigit() }) return emptyList()
+        val standing = try {
+            db("$STANDING/${cs.take(2)}/$cs.json") { Lookup.parseStandingRoute(it) }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val dbRoute = try {
+            db("$DB/callsign/${enc(cs)}") { Lookup.parseRoute(it) }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val first = standing?.copy(airline = standing.airline ?: dbRoute?.airline)
+        return listOfNotNull(first, dbRoute).distinctBy { it.origin?.code to it.destination?.code }
+    }
 
     /** Registry details for a registration or Mode S hex, or null when unknown. */
     suspend fun airframe(regOrHex: String): AircraftInfo? = db("$DB/aircraft/${enc(regOrHex)}") { Lookup.parseAircraft(it) }

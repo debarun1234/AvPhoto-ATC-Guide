@@ -329,7 +329,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     private var fetchedFor: Pair<LatLon, Int>? = null
     private var worldJob: Job? = null
     private var searchJob: Job? = null
-    private val routeCache = HashMap<String, RouteInfo?>()
+    private val routeCache = HashMap<String, List<RouteInfo>>()
     private val airframeCache = HashMap<String, AircraftInfo?>()
 
     /** Called (debounced) when the map moves. Only re-fetches when the view has really changed. */
@@ -377,7 +377,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         _details.value = AircraftDetails(hex)
         val ac = _world.value.aircraft.firstOrNull { it.hex == hex }
         viewModelScope.launch {
-            val route = ac?.callsign?.let { routeFor(it) }
+            val route = ac?.let { routeFor(it) }
             val info = airframeFor(ac?.reg ?: hex)
             if (selectedHex.value == hex) _details.value = AircraftDetails(hex, route, info, loading = false)
         }
@@ -385,14 +385,15 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleFollow() { following.value = !following.value }
 
-    /** Cached route lookup for the Live tab. */
-    suspend fun routeLookup(callsign: String): RouteInfo? = routeFor(callsign)
+    /** Route for an aircraft, only if it agrees with where the aircraft is and what it is doing. */
+    suspend fun routeLookup(ac: Aircraft): RouteInfo? = routeFor(ac)
 
-    private suspend fun routeFor(cs: String): RouteInfo? {
-        if (routeCache.containsKey(cs)) return routeCache[cs]
-        return try {
-            WorldFeed.route(cs).also { routeCache[cs] = it }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    private suspend fun routeFor(ac: Aircraft): RouteInfo? {
+        val cs = ac.callsign ?: return null
+        val candidates = routeCache[cs] ?: try {
+            WorldFeed.routes(cs).also { routeCache[cs] = it }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { return null }
+        return candidates.firstNotNullOfOrNull { Lookup.legFor(it, ac) }
     }
 
     private suspend fun airframeFor(key: String): AircraftInfo? {

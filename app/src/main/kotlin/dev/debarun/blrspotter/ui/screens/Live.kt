@@ -99,7 +99,13 @@ fun LiveScreen(vm: SpotterViewModel, pad: PaddingValues) {
             }
         } else {
             items(moves, key = { it.ac.hex }) { m ->
-                val route by produceState<RouteInfo?>(null, m.ac.callsign) { value = m.ac.callsign?.let { vm.routeLookup(it) } }
+                val route by produceState<RouteInfo?>(null, m.ac.callsign) {
+                    // an arrival here lands at BLR and a departure leaves from it; anything else is a stale schedule
+                    value = vm.routeLookup(m.ac)?.takeIf {
+                        val end = if (m.kind == MovementKind.ARRIVAL) it.destination else it.origin
+                        end?.icao == "VOBL" || end?.iata == "BLR"
+                    }
+                }
                 MovementCard(m, s, wanted = m.cls == s.aircraftClass, route = route)
             }
         }

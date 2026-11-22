@@ -36,7 +36,7 @@ Or open the folder in Android Studio and run on a device. The release build type
 
 ## Data sources
 
-OpenStreetMap via Overpass (ODbL), adsb.lol (ODbL) with adsb.fi as fallback, adsbdb.com (route and airframe lookup), NOAA Aviation Weather Center, Open-Meteo (CC BY 4.0), CARTO tiles, osmdroid. No API keys needed. Flightradar24 is not used: its API is paid and keyed. Routes are schedule-based and may differ from the actual flight; ADS-B coverage has gaps. No analytics. Location is optional and stays on the device.
+OpenStreetMap via Overpass (ODbL), adsb.lol (ODbL) with adsb.fi as fallback, adsb.lol standing data and adsbdb.com (routes; airframe lookup), NOAA Aviation Weather Center, Open-Meteo (CC BY 4.0), CARTO tiles, osmdroid. No API keys needed. Flightradar24 is not used: its API is paid and keyed. Routes are schedule-based and may differ from the actual flight, so each one is checked against the aircraft's position and climb/descent and hidden if it contradicts them; ADS-B coverage has gaps. No analytics. Location is optional and stays on the device.
 
 ## Status and limits
 

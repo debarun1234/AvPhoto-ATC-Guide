@@ -62,4 +62,53 @@ class LookupTest {
         assertEquals("AXB1066", l[0].callsign)
         assertEquals("BOEING 737 MAX 8", l[0].desc)
     }
+
+    // real files from vrs-standing-data.adsb.lol and api.adsbdb.com, trimmed
+    private fun standing(cs: String, a: String, b: String, c: String? = null): String {
+        val ap = mapOf(
+            "PNQ" to ("Pune Airport" to (18.5821 to 73.919701)), "BLR" to ("Bengaluru International Airport" to (13.1979 to 77.706299)),
+            "HYD" to ("Rajiv Gandhi International Airport" to (17.231318 to 78.429855)), "PAT" to ("Patna" to (25.5913 to 85.088)),
+        )
+        fun j(code: String) = ap.getValue(code).let { (n, ll) -> """{"name":"$n","icao":"X","iata":"$code","location":"$n","countryiso2":"IN","lat":${ll.first},"lon":${ll.second}}""" }
+        return """{"callsign":"$cs","airport_codes":"x","_airports":[${listOfNotNull(a, b, c).joinToString(",") { j(it) }}]}"""
+    }
+
+    private fun plane(from: LatLon, brgFromBlr: Double, km: Double, track: Double, alt: Int, vs: Int) = Aircraft(
+        hex = "800000", callsign = "X", reg = null, type = "B38M", desc = null, category = null,
+        altFt = alt, onGround = false, gsKt = 176.0, track = track, vsFpm = vs,
+        pos = Geo.destination(from, brgFromBlr, km * 1000.0), seenPosSec = 1.0,
+    )
+
+    @Test fun standingRouteKeepsOrder() {
+        val r = assertNotNull(Lookup.parseStandingRoute(standing("AXB2840", "PNQ", "BLR")))
+        assertEquals("PNQ", r.origin?.code)
+        assertEquals("BLR", r.destination?.code)
+    }
+
+    @Test fun arrivalIntoBlrRejectsReversedRoute() {
+        // AXB2840 on final into BLR, 19 km west, descending
+        val ac = plane(Blr.arp, 270.0, 19.0, track = 89.0, alt = 5725, vs = -700)
+        assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("AXB2840", "PNQ", "BLR"))!!, ac))
+        assertNull(Lookup.legFor(Lookup.parseStandingRoute(standing("AXB2840", "BLR", "PAT"))!!, ac))
+    }
+
+    @Test fun departureFromBlrRejectsReversedRoute() {
+        val ac = plane(Blr.arp, 60.0, 12.0, track = 40.0, alt = 6500, vs = 2500)
+        assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("AXB2841", "BLR", "HYD"))!!, ac))
+        assertNull(Lookup.legFor(Lookup.parseStandingRoute(standing("AXB2841", "HYD", "BLR"))!!, ac))
+    }
+
+    @Test fun cruisingFlyingAwayFromDestinationIsRejected() {
+        val mid = Geo.destination(Blr.arp, 0.0, 200_000.0)
+        val away = Aircraft("1", "X", null, null, null, null, 36000, false, 450.0, 180.0, 0, mid, 1.0)
+        assertNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "BLR", "PAT"))!!, away))
+        assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "BLR", "PAT"))!!, away.copy(track = 10.0)))
+    }
+
+    @Test fun multiStopPicksTheMatchingLeg() {
+        val ac = plane(Blr.arp, 270.0, 19.0, track = 89.0, alt = 5725, vs = -700)
+        val leg = assertNotNull(Lookup.legFor(Lookup.parseStandingRoute(standing("A", "PAT", "PNQ", "BLR"))!!, ac))
+        assertEquals("PNQ", leg.origin?.code)
+        assertEquals("BLR", leg.destination?.code)
+    }
 }

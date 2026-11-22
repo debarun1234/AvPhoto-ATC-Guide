@@ -5,15 +5,24 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-data class AirportRef(val iata: String?, val icao: String?, val name: String?, val city: String?, val country: String?) {
+data class AirportRef(
+    val iata: String?, val icao: String?, val name: String?, val city: String?, val country: String?,
+    val lat: Double? = null, val lon: Double? = null,
+) {
+    val pos: LatLon? get() = if (lat != null && lon != null) LatLon(lat, lon) else null
     /** Short code for a route line: IATA if known, else ICAO. */
     val code: String get() = iata ?: icao ?: "?"
 }
 
 /** Scheduled route for a callsign (airline, origin, destination). Schedule-based, so it can differ from today's actual flight. */
-data class RouteInfo(val callsign: String, val airline: String?, val origin: AirportRef?, val destination: AirportRef?)
+data class RouteInfo(
+    val callsign: String, val airline: String?, val origin: AirportRef?, val destination: AirportRef?,
+    /** Every scheduled stop in order, when the source lists them (origin first, destination last). */
+    val stops: List<AirportRef> = emptyList(),
+)
 
 /** Registry details for an airframe. */
 data class AircraftInfo(
@@ -31,7 +40,58 @@ object Lookup {
     private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun airport(o: JsonObject?): AirportRef? = o?.let {
-        AirportRef(it.s("iata_code"), it.s("icao_code"), it.s("name"), it.s("municipality"), it.s("country_name"))
+        AirportRef(
+            it.s("iata_code"), it.s("icao_code"), it.s("name"), it.s("municipality"), it.s("country_name"),
+            it.s("latitude")?.toDoubleOrNull(), it.s("longitude")?.toDoubleOrNull(),
+        )
+    }
+
+    private fun standingAirport(o: JsonObject): AirportRef = AirportRef(
+        o.s("iata"), o.s("icao"), o.s("name"), o.s("location"), o.s("countryiso2"),
+        o.s("lat")?.toDoubleOrNull(), o.s("lon")?.toDoubleOrNull(),
+    )
+
+    /** Parses a vrs-standing-data.adsb.lol `routes/XX/CALLSIGN.json` file. Stops are ordered, first is the origin, last the destination. */
+    fun parseStandingRoute(body: String): RouteInfo? {
+        val o = Json.parseToJsonElement(body) as? JsonObject ?: return null
+        val cs = o.s("callsign") ?: return null
+        val stops = (o["_airports"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::standingAirport) }
+        if (stops.size < 2) return null
+        return RouteInfo(cs, null, stops.first(), stops.last(), stops)
+    }
+
+    /**
+     * The leg of [route] that is consistent with where the aircraft is and what it is doing, or null if none is.
+     * Callsigns are reused for different legs, and schedule data can be stale, so a route that contradicts the
+     * aircraft (descending into the "origin", flying away from the "destination", far off the great circle) is rejected.
+     */
+    fun legFor(route: RouteInfo, ac: Aircraft): RouteInfo? {
+        val pos = ac.pos
+        val stops = route.stops.ifEmpty { listOfNotNull(route.origin, route.destination) }
+        if (pos == null || stops.size < 2 || stops.any { it.pos == null }) return route
+        for (i in 0 until stops.size - 1) {
+            if (fits(stops[i].pos!!, stops[i + 1].pos!!, ac, pos)) return route.copy(origin = stops[i], destination = stops[i + 1])
+        }
+        return null
+    }
+
+    private fun fits(o: LatLon, d: LatLon, ac: Aircraft, pos: LatLon): Boolean {
+        val dO = Geo.distance(o, pos)
+        val dD = Geo.distance(pos, d)
+        val dOD = Geo.distance(o, d)
+        if (dO + dD > dOD * 1.35 + 60_000) return false
+        val vs = ac.vsFpm
+        if (!ac.onGround && vs != null) {
+            if (dD < 60_000 && dD < dO && vs > 500) return false
+            if (dO < 60_000 && dO < dD && vs < -500) return false
+        }
+        val trk = ac.track
+        val gs = ac.gsKt
+        if (!ac.onGround && trk != null && gs != null && gs > 150 && dO > 80_000 && dD > 80_000) {
+            val diff = abs(((Geo.bearing(pos, d) - trk + 540.0) % 360.0) - 180.0)
+            if (diff > 100.0) return false
+        }
+        return true
     }
 
     /** Parses an adsbdb.com `/v0/callsign/{callsign}` response; null when the callsign is unknown. */
