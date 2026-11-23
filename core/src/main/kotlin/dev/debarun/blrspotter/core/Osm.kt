@@ -21,7 +21,12 @@ data class OsmRoad(
     val points: List<LatLon>,
     val bridge: String? = null,
     val layer: Int? = null,
+    /** Route number such as "NH 44", used when the road has no name. */
+    val ref: String? = null,
 ) {
+    /** What to call this road on screen: its name, else its route number. */
+    val label: String? get() = name ?: ref
+
     /** A flyover or viaduct that lifts the viewer clear of ground-level walls. Plain culverts and small bridges do not count. */
     val elevated: Boolean
         get() = bridge != null && bridge != "no" && ((layer ?: 0) >= 1 || bridge == "viaduct")
@@ -48,7 +53,7 @@ data class OsmSnapshot(
     fun nearestNamedRoad(p: LatLon, maxM: Double = 200.0): Pair<OsmRoad, Double>? {
         var best: Pair<OsmRoad, Double>? = null
         for (r in roads) {
-            if (r.name == null) continue
+            if (r.label == null) continue
             for (q in r.points) {
                 val d = Geo.distance(p, q)
                 if (d <= maxM && (best == null || d < best.second)) best = r to d
@@ -108,7 +113,7 @@ object Osm {
                     if (la != null && lo != null && nm != null) places[id] = OsmPlace(nm, pl, LatLon(la, lo))
                 } else if (hw != null) {
                     val g = geometry(e)
-                    if (g.size >= 2) roads[id] = OsmRoad(id, e.tag("name"), hw, e.tag("access"), e.tag("service"), g, e.tag("bridge"), e.tag("layer")?.toIntOrNull())
+                    if (g.size >= 2) roads[id] = OsmRoad(id, e.tag("name"), hw, e.tag("access"), e.tag("service"), g, e.tag("bridge"), e.tag("layer")?.toIntOrNull(), e.tag("ref"))
                 } else if (aw != null) {
                     if (aw == "aerodrome") {
                         val g = geometry(e)
@@ -196,7 +201,7 @@ object Osm {
                     if (hypot(p.x, p.y) <= radiusM && poly.none { Geo.pointInPolygon(p, it) } && !tooClose(p)) {
                         out.add(
                             Candidate(
-                                loc.toLatLon(p), r.name, r.highway, publicRoad = r.highway in mainClasses,
+                                loc.toLatLon(p), r.label, r.highway, publicRoad = r.highway in mainClasses,
                                 elevatedM = if (r.elevated) ELEVATED_DECK_M else 0.0,
                             ),
                         )

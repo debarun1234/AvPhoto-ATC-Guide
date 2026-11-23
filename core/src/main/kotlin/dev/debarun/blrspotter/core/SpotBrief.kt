@@ -37,12 +37,14 @@ data class SpotBrief(
             val rwy = Blr.runway(s.side)
             val hdg = rwy.headingOf(req.flow)
             val near = snap?.nearestPlace(s.pos)
-            val road = s.roadName ?: snap?.nearestNamedRoad(s.pos, 150.0)?.first?.name
+            // most lanes in this area are unnamed in OpenStreetMap, so fall back to what is nearby
+            val road = snap?.nearestNamedRoad(s.pos, 300.0)
             val place = near?.first?.name
             val title = when {
                 s.roadName != null -> s.roadName
-                road != null -> "Lane off $road"
+                road != null && road.second <= 150.0 -> "Lane next to ${road.first.label}"
                 place != null -> "Lane near $place"
+                road != null -> "Lane near ${road.first.label}"
                 else -> "Unnamed road"
             }
             val roadNote = if (s.roadName != null && place != null) " (near $place)" else ""

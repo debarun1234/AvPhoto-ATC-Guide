@@ -28,12 +28,12 @@ class SpotBriefTest {
         assertTrue(d < 500)
     }
 
-    @Test fun unnamedLaneIsNamedAfterTheRoadItLeaves() {
+    @Test fun unnamedLaneIsNamedAfterTheRoadBesideIt() {
         val r = req(Shot.TOUCHDOWN)
         val c = Candidate(LatLon(13.1857, 77.6944), roadName = null, highway = "residential")
         val spot = assertNotNull(SpotEngine.evaluate(c, r))
         val b = SpotBrief.of(spot, r, snap)
-        assertEquals("Lane off Sadahalli Main Road", b.title)
+        assertEquals("Lane next to Sadahalli Main Road", b.title)
         assertTrue(b.coords.startsWith("13.18570°N"), b.coords)
     }
 
