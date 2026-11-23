@@ -7,7 +7,9 @@ import androidx.compose.animation.AnimatedVisibility
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,7 +88,7 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
     }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    var setupOpen by rememberSaveable { mutableStateOf(true) }
+    var setupOpen by rememberSaveable { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf<ScoredSpot?>(null) }
 
@@ -101,67 +105,87 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
 
         item {
             SpotterCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle("Setup", Modifier.weight(1f))
-                    IconButton(onClick = { setupOpen = !setupOpen }) { Icon(Icons.Default.KeyboardArrowDown, if (setupOpen) "Collapse" else "Expand") }
+                val runways = when {
+                    s.sideNorth && s.sideSouth -> "Both runways"
+                    s.sideNorth -> "North runway"
+                    else -> "South runway"
                 }
-                AnimatedVisibility(setupOpen) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Label("When")
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { pickDate = true }) {
-                                Icon(Icons.Default.DateRange, null, Modifier.padding(end = 6.dp))
-                                Text(Fmt.day(input.date))
-                            }
-                            if (input.date != LocalDate.now(dev.debarun.blrspotter.core.Blr.zone)) {
-                                TextButton(onClick = { vm.setDate(LocalDate.now(dev.debarun.blrspotter.core.Blr.zone)) }) { Text("Today") }
-                            }
-                        }
-                        ChipRow(SlotMode.entries, input.slot, { it.label }, { vm.setSlot(it) })
-                        if (input.slot == SlotMode.CUSTOM) {
-                            Text("Time: ${Fmt.minutesOfDay(input.customMinutes, s)}", style = MaterialTheme.typography.bodyMedium)
-                            SpotterSlider(
-                                value = input.customMinutes.toFloat(), onChange = { vm.setCustomMinutes((it / 5).toInt() * 5) },
-                                range = 240f..1260f,
-                            )
-                        }
-
-                        Label("Runway direction")
-                        Segmented(FlowMode.entries, s.flowMode, { it.label }, { m -> vm.update { it.copy(flowMode = m) } })
-                        plan?.let {
+                Row(Modifier.fillMaxWidth().clickable { setupOpen = !setupOpen }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Your shot", style = MaterialTheme.typography.titleMedium)
+                        if (!setupOpen) {
                             Text(
-                                "${it.flow.flow.label} · ${it.flow.source.label}${if (it.flowFromForecast) " (forecast)" else ""}. ${it.flow.note}.",
+                                Fmt.day(input.date) + " · " + input.slot.label + if (input.slot == SlotMode.CUSTOM) " " + Fmt.minutesOfDay(input.customMinutes, s) else "",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                "${s.shot.label} · ${s.light.label} · $runways · ${"%.0f".format(s.lensMm)} mm · ${s.aircraftClass.label}",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-
-                        Label("Runway")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = s.sideNorth, onClick = { if (!s.sideNorth || s.sideSouth) vm.update { it.copy(sideNorth = !it.sideNorth) } }, label = { Text("North 09L/27R") })
-                            FilterChip(selected = s.sideSouth, onClick = { if (!s.sideSouth || s.sideNorth) vm.update { it.copy(sideSouth = !it.sideSouth) } }, label = { Text("South 09R/27L") })
+                    }
+                    TextButton(onClick = { setupOpen = !setupOpen }) { Text(if (setupOpen) "Done" else "Edit") }
+                }
+                AnimatedVisibility(setupOpen) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SetupGroup("When") {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { pickDate = true }) {
+                                    Icon(Icons.Default.DateRange, null, Modifier.padding(end = 6.dp))
+                                    Text(Fmt.day(input.date))
+                                }
+                                if (input.date != LocalDate.now(dev.debarun.blrspotter.core.Blr.zone)) {
+                                    TextButton(onClick = { vm.setDate(LocalDate.now(dev.debarun.blrspotter.core.Blr.zone)) }) { Text("Today") }
+                                }
+                            }
+                            ChipRow(SlotMode.entries, input.slot, { it.label }, { vm.setSlot(it) })
+                            if (input.slot == SlotMode.CUSTOM) {
+                                Text("Time: ${Fmt.minutesOfDay(input.customMinutes, s)}", style = MaterialTheme.typography.bodyMedium)
+                                SpotterSlider(
+                                    value = input.customMinutes.toFloat(), onChange = { vm.setCustomMinutes((it / 5).toInt() * 5) },
+                                    range = 240f..1260f,
+                                )
+                            }
                         }
-
-                        Label("Shot")
-                        ChipRow(Shot.entries, s.shot, { it.label }, { sh -> vm.update { it.copy(shot = sh) } })
-                        Text(s.shot.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                        Label("Light")
-                        Segmented(LightPref.entries, s.light, { it.label }, { l -> vm.update { it.copy(light = l) } })
-                        Text(s.light.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                        Label("Aircraft")
-                        ChipRow(
-                            listOf(AircraftClass.NARROWBODY, AircraftClass.WIDEBODY, AircraftClass.REGIONAL), s.aircraftClass,
-                            { it.label }, { c -> vm.update { it.copy(aircraftClass = c) } },
-                        )
-
-                        Label("Lens")
-                        ChipRow(
-                            Lens.s25Ultra, Lens.s25Ultra.firstOrNull { abs(it.focalMm - s.lensMm) < 1.0 },
-                            { it?.label ?: "" }, { l -> if (l != null) vm.update { it.copy(lensMm = l.focalMm.toFloat()) } },
-                        )
-                        val lens = Lens("c", s.lensMm.toDouble())
-                        Text("${"%.0f".format(s.lensMm)} mm equivalent · %.0f° wide. Change the focal length in Settings.".format(lens.hfovDeg), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider()
+                        SetupGroup("Runway") {
+                            Label("Direction in use")
+                            Segmented(FlowMode.entries, s.flowMode, { it.label }, { m -> vm.update { it.copy(flowMode = m) } })
+                            plan?.let {
+                                Text(
+                                    "${it.flow.flow.label} · ${it.flow.source.label}${if (it.flowFromForecast) " (forecast)" else ""}. ${it.flow.note}.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Label("Which runway")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = s.sideNorth, onClick = { if (!s.sideNorth || s.sideSouth) vm.update { it.copy(sideNorth = !it.sideNorth) } }, label = { Text("North 09L/27R") })
+                                FilterChip(selected = s.sideSouth, onClick = { if (!s.sideSouth || s.sideNorth) vm.update { it.copy(sideSouth = !it.sideSouth) } }, label = { Text("South 09R/27L") })
+                            }
+                        }
+                        HorizontalDivider()
+                        SetupGroup("Shot") {
+                            ChipRow(Shot.entries, s.shot, { it.label }, { sh -> vm.update { it.copy(shot = sh) } })
+                            Text(s.shot.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Label("Light")
+                            Segmented(LightPref.entries, s.light, { it.label }, { l -> vm.update { it.copy(light = l) } })
+                            Text(s.light.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                        SetupGroup("Camera and aircraft") {
+                            Label("Aircraft")
+                            ChipRow(
+                                listOf(AircraftClass.NARROWBODY, AircraftClass.WIDEBODY, AircraftClass.REGIONAL), s.aircraftClass,
+                                { it.label }, { c -> vm.update { it.copy(aircraftClass = c) } },
+                            )
+                            Label("Lens")
+                            ChipRow(
+                                Lens.s25Ultra, Lens.s25Ultra.firstOrNull { abs(it.focalMm - s.lensMm) < 1.0 },
+                                { it?.label ?: "" }, { l -> if (l != null) vm.update { it.copy(lensMm = l.focalMm.toFloat()) } },
+                            )
+                            val lens = Lens("c", s.lensMm.toDouble())
+                            Text("${"%.0f".format(s.lensMm)} mm equivalent · %.0f° wide. Change the focal length in Settings.".format(lens.hfovDeg), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -183,6 +207,13 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
             item { Text("Working it out…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp)) }
         } else {
             item { Summary(p, s) }
+            if (p.spots.isNotEmpty()) {
+                item {
+                    SectionTitle("Best places to stand", trailing = {
+                        Text("${p.spots.size} spots", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    })
+                }
+            }
             spotItems(p, s, ctx, vm, goMap) { saving = it }
         }
     }
@@ -214,10 +245,19 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
 }
 
 @Composable
-private fun Label(t: String) = Text(t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun Label(t: String) = Text(t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun SetupGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        content()
+    }
+}
 
 @Composable
 private fun Summary(p: PlanResult, s: Settings) {
+    var more by rememberSaveable { mutableStateOf(false) }
     SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
         val title = when (p.window?.kind) {
             Sun.Kind.GOLDEN_MORNING -> "Morning golden hour"
@@ -234,8 +274,21 @@ private fun Summary(p: PlanResult, s: Settings) {
             Pill("${p.lightLabel} · sun ${Fmt.bearing(p.sun.azimuth)}")
         }
         if (p.skyText != null) Text(p.skyText + (p.cloudPct?.let { " (${it.toInt()}%)" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        p.notes.forEach { Note(it, warn = true) }
-        if (p.usingRoads) Text("${p.candidateCount} public-road positions checked", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // warnings stay visible; the standing explanation sits behind a toggle
+        val (info, warn) = p.notes.partition { it.startsWith("Views assume") }
+        warn.forEach { Note(it, warn = true) }
+        if (info.isNotEmpty() || p.usingRoads) {
+            Row(Modifier.fillMaxWidth().clickable { more = !more }, verticalAlignment = Alignment.CenterVertically) {
+                Text("How these were picked", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(if (more) 180f else 0f), tint = MaterialTheme.colorScheme.primary)
+            }
+            AnimatedVisibility(more) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (p.usingRoads) Text("${p.candidateCount} public-road positions checked within ${s.zoneM} m of the runways.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    info.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
     }
 }
 
@@ -248,44 +301,63 @@ private fun androidx.compose.foundation.lazy.LazyListScope.spotItems(
     }
 }
 
+/** The top spot opens with full directions; the rest show one line and open on tap. */
 @Composable
 private fun SpotCard(rank: Int, sp: ScoredSpot, s: Settings, ctx: android.content.Context, onMap: () -> Unit, onSave: () -> Unit) {
-    SpotterCard {
+    var open by rememberSaveable(sp.pos.lat, sp.pos.lon) { mutableStateOf(rank == 1) }
+    SpotterCard(
+        onClick = { open = !open },
+        container = if (rank == 1) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             ScoreBadge(sp.score)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (rank == 1) Text("BEST MATCH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text("$rank. ${sp.brief?.title ?: sp.roadName ?: "Unnamed road"}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${sp.side.label} · RWY ${sp.runwayIdent} · ${Fmt.dist(sp.subjectDistM, s)} to the action",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!sp.publicRoad) Pill("Check access")
-            if (sp.viewConfirmed) Pill("View confirmed") else if (sp.viewPct < 100) Pill("~${sp.viewPct}% above the wall")
+            Icon(Icons.Default.KeyboardArrowDown, if (open) "Collapse" else "Expand", Modifier.rotate(if (open) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            MiniBar("Light", sp.lightScore, Modifier.weight(1f))
-            MiniBar("Angle", sp.angleScore, Modifier.weight(1f))
-            MiniBar("Size", sp.sizeScore, Modifier.weight(1f))
+        if (!open) {
+            sp.brief?.let { Text(it.where, maxLines = 2, style = MaterialTheme.typography.bodyMedium) }
         }
-        val rel = Geo.angDiff(sp.lookBearing, sp.sunAzimuth)
-        if (sp.brief != null) SpotBriefBlock(sp.brief!!) else Text(
-            "Face ${Fmt.bearing(sp.lookBearing)}. Sun ${if (rel > 120) "behind you" else if (rel < 60) "in front of you" else "to the side"}. " +
-                "Aircraft fills about ${sp.fillPct}% of the frame, seen ${"%.0f".format(sp.aspectDeg)}° off the nose.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (sp.brief == null) Text(
-            when {
-                sp.subjectAlongM < 0 -> "Catch it ${Fmt.dist(-sp.subjectAlongM, s)} before the threshold, ${"%.0f".format(sp.elevationDeg)}° above the horizon."
-                sp.subjectAlongM <= 4000 -> "Catch it ${Fmt.dist(sp.subjectAlongM, s)} down the runway from the ${sp.runwayIdent} end."
-                else -> "Catch it ${Fmt.dist(sp.subjectAlongM - 4000, s)} past the far end, ${"%.0f".format(sp.elevationDeg)}° above the horizon."
-            },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { openNavigation(ctx, sp) }) { Text("Navigate") }
-            FilledTonalButton(onClick = onMap) { Text("On map") }
-            TextButton(onClick = onSave) { Text("Save") }
+        AnimatedVisibility(open) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!sp.publicRoad || sp.viewConfirmed || sp.viewPct < 100) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!sp.publicRoad) Pill("Check access")
+                        if (sp.viewConfirmed) Pill("View confirmed") else if (sp.viewPct < 100) Pill("~${sp.viewPct}% above the wall")
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    MiniBar("Light", sp.lightScore, Modifier.weight(1f))
+                    MiniBar("Angle", sp.angleScore, Modifier.weight(1f))
+                    MiniBar("Size", sp.sizeScore, Modifier.weight(1f))
+                }
+                HorizontalDivider()
+                val rel = Geo.angDiff(sp.lookBearing, sp.sunAzimuth)
+                if (sp.brief != null) SpotBriefBlock(sp.brief!!) else Text(
+                    "Face ${Fmt.bearing(sp.lookBearing)}. Sun ${if (rel > 120) "behind you" else if (rel < 60) "in front of you" else "to the side"}. " +
+                        "Aircraft fills about ${sp.fillPct}% of the frame, seen ${"%.0f".format(sp.aspectDeg)}° off the nose.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (sp.brief == null) Text(
+                    when {
+                        sp.subjectAlongM < 0 -> "Catch it ${Fmt.dist(-sp.subjectAlongM, s)} before the threshold, ${"%.0f".format(sp.elevationDeg)}° above the horizon."
+                        sp.subjectAlongM <= 4000 -> "Catch it ${Fmt.dist(sp.subjectAlongM, s)} down the runway from the ${sp.runwayIdent} end."
+                        else -> "Catch it ${Fmt.dist(sp.subjectAlongM - 4000, s)} past the far end, ${"%.0f".format(sp.elevationDeg)}° above the horizon."
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { openNavigation(ctx, sp) }) { Text("Navigate") }
+                    FilledTonalButton(onClick = onMap) { Text("On map") }
+                    TextButton(onClick = onSave) { Text("Save") }
+                }
+            }
         }
     }
 }
