@@ -61,7 +61,7 @@ class OsmStore(private val dir: File, private val assets: AssetManager? = null) 
 
     private fun fileOf(name: String) = File(dir, name)
 
-    private fun hasBundle(name: String): Boolean = assets != null && runCatching { assets.open("osm/$name").close() }.isSuccess
+    private fun hasBundle(name: String): Boolean = assets?.let { a -> runCatching { a.open("osm/$name").close() }.isSuccess } ?: false
 
     private fun bundled(name: String): String? = assets?.let { a ->
         runCatching { GZIPInputStream(a.open("osm/$name")).bufferedReader().use { it.readText() } }.getOrNull()
