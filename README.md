@@ -14,7 +14,7 @@ Built for a Galaxy S25 Ultra but runs on any Android 8.0+ phone.
 - **Live**: aircraft from adsb.lol classified as arriving or departing per runway, with route when known.
 - **Map**: live moving aircraft for the area on screen (any part of the world), tap for type, registration, route, altitude and speed, search by callsign, registration or hex, and a refresh button that re-queries the feeds. Zoomed in (up to 250 nm across) it uses adsb.lol with full type, registration and vertical rate; zoomed out it loads the whole visible region from OpenSky, and tapping an aircraft fetches its full record.
 - **Map** (osmdroid): runways, flight paths, sun ray, ranked spots, saved spots, live aircraft.
-- Saved spots, turn-by-turn hand-off to your navigation app, welcome flow, settings (theme, units, lens, radius, keep-out, polling, map layers), about screen.
+- Saved spots, turn-by-turn hand-off to your navigation app, welcome flow, settings (theme, units, lens, search zone, keep-out, polling, map layers), about screen.
 
 ## Project layout
 

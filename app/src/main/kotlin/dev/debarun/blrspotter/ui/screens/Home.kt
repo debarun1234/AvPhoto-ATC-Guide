@@ -209,7 +209,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goL
                     p.notes.firstOrNull()?.let { Note(it, warn = true) }
                 }
                 if (!roads.busy && roads.have < roads.total) {
-                    Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search radius, so some places to stand may be missing. Download the rest in Settings.")
+                    Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search area, so some places to stand may be missing. Download the rest in Settings.")
                 }
             }
         }

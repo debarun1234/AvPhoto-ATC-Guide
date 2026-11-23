@@ -45,6 +45,7 @@ import dev.debarun.blrspotter.ui.components.SpotterCard
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 @Composable
@@ -127,9 +128,14 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
         item {
             Group("Spot finder") {
                 SliderRow(
-                    "Search radius", "${s.radiusKm} km", s.radiusKm.toFloat(), 3f..10f, 6,
-                    { v -> vm.update { it.copy(radiusKm = v.roundToInt()) }; vm.reloadRoads() },
-                    "Larger radius means more map data to download.",
+                    "Stand within", "${s.zoneM} m of the runways", s.zoneM.toFloat(), 500f..5000f, 17,
+                    { v ->
+                        val z = (v / 250).roundToInt() * 250
+                        // map data must reach the runway ends (2 km from the centre) plus the zone
+                        vm.update { it.copy(zoneM = z, radiusKm = ceil((2000 + z) / 1000.0).toInt().coerceIn(3, 10)) }
+                        vm.reloadRoads()
+                    },
+                    "Only places this close to a runway are suggested. Wider means more choice but smaller aircraft.",
                 )
                 SliderRow(
                     "Keep-out from runways and taxiways", "${s.keepOutM} m", s.keepOutM.toFloat(), 150f..600f, 8,

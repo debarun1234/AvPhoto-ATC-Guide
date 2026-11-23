@@ -143,12 +143,14 @@ object Osm {
     /**
      * Candidate standing points: road samples every [stepM], outside the aerodrome boundary and at least
      * [keepOutM] from any runway, taxiway or apron. Private/no-access ways and driveways are dropped.
+     * Only points within [zoneM] of a runway are kept, so suggestions stay around the airfield.
      */
     fun candidates(
         snap: OsmSnapshot,
         radiusM: Double,
         keepOutM: Double = 300.0,
         stepM: Double = 70.0,
+        zoneM: Double = Double.MAX_VALUE,
     ): List<Candidate> {
         val loc = Blr.local
         val poly = snap.aerodrome.map { ring -> ring.map(loc::toXy) }
@@ -198,7 +200,7 @@ object Osm {
                 while (t <= len) {
                     val f = t / len
                     val p = Xy(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
-                    if (hypot(p.x, p.y) <= radiusM && poly.none { Geo.pointInPolygon(p, it) } && !tooClose(p)) {
+                    if (hypot(p.x, p.y) <= radiusM && RunwayZone.distToRunways(p) <= zoneM && poly.none { Geo.pointInPolygon(p, it) } && !tooClose(p)) {
                         out.add(
                             Candidate(
                                 loc.toLatLon(p), r.label, r.highway, publicRoad = r.highway in mainClasses,

@@ -36,6 +36,8 @@ data class Settings(
     val goldenTop: Int = 6,
     val radiusKm: Int = 7,
     val keepOutM: Int = 300,
+    /** Planner only suggests places this close to a runway, metres. */
+    val zoneM: Int = 1000,
     /** Assumed height of the airport boundary wall in feet; 0 turns the sight-line check off. */
     val wallFt: Int = 13,
     // live data
@@ -73,6 +75,7 @@ class SettingsRepo(private val ctx: Context) {
         val golden = intPreferencesKey("golden")
         val radius = intPreferencesKey("radius")
         val keepOut = intPreferencesKey("keepout")
+        val zone = intPreferencesKey("zone_m")
         val wallFt = intPreferencesKey("wall_ft")
         val auto = booleanPreferencesKey("auto")
         val poll = intPreferencesKey("poll")
@@ -103,6 +106,7 @@ class SettingsRepo(private val ctx: Context) {
             goldenTop = p[K.golden] ?: d.goldenTop,
             radiusKm = p[K.radius] ?: d.radiusKm,
             keepOutM = p[K.keepOut] ?: d.keepOutM,
+            zoneM = p[K.zone] ?: d.zoneM,
             wallFt = p[K.wallFt] ?: d.wallFt,
             autoRefresh = p[K.auto] ?: d.autoRefresh,
             pollSec = p[K.poll] ?: d.pollSec,
@@ -132,6 +136,7 @@ class SettingsRepo(private val ctx: Context) {
             p[K.golden] = s.goldenTop
             p[K.radius] = s.radiusKm
             p[K.keepOut] = s.keepOutM
+            p[K.zone] = s.zoneM
             p[K.wallFt] = s.wallFt
             p[K.auto] = s.autoRefresh
             p[K.poll] = s.pollSec

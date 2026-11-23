@@ -164,7 +164,7 @@ data class PlanProgress(val label: String, val fraction: Float, val done: List<S
 private data class PlanKey(
     val flowMode: FlowMode, val shot: Shot, val light: dev.debarun.blrspotter.core.LightPref,
     val cls: dev.debarun.blrspotter.core.AircraftClass, val north: Boolean, val south: Boolean,
-    val lensMm: Float, val goldenTop: Int, val radiusKm: Int, val keepOutM: Int, val calmKt: Int,
+    val lensMm: Float, val goldenTop: Int, val radiusKm: Int, val keepOutM: Int, val zoneM: Int, val calmKt: Int,
     val wallFt: Int, val imperial: Boolean,
 )
 
@@ -206,7 +206,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         FlowPredictor.now(manual, t.value?.flow, call, text)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, FlowDecision(Flow.EAST, Confidence.LOW, FlowSource.DEFAULT, "Loading"))
 
-    private var candidateKey: Triple<OsmSnapshot?, Int, Int>? = null
+    private var candidateKey: List<Any?>? = null
     private var candidateCache: List<Candidate> = emptyList()
     private val gridCache: List<Candidate> by lazy { SpotEngine.gridCandidates() }
 
@@ -218,7 +218,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val key = settings.map {
             PlanKey(it.flowMode, it.shot, it.light, it.aircraftClass, it.sideNorth, it.sideSouth, it.lensMm,
-                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt, it.wallFt, it.distUnit == DistUnit.IMPERIAL)
+                it.goldenTop, it.radiusKm, it.keepOutM, it.zoneM, it.calmKt, it.wallFt, it.distUnit == DistUnit.IMPERIAL)
         }.distinctUntilChanged()
         val minute = _now.map { it.epochSecond / 60 }.distinctUntilChanged()
         val a = combine(key, _plan, flowNow, forecast, snapshot) { k, p, f, fc, sn -> listOf<Any?>(k, p, f, fc.value, sn) }
@@ -611,9 +611,9 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
         val snap = i.snap
         val cands: List<Candidate> = if (snap != null) {
-            val ck = Triple(snap, k.radiusKm, k.keepOutM)
+            val ck = listOf(snap, k.radiusKm, k.keepOutM, k.zoneM)
             if (candidateKey != ck) {
-                candidateCache = Osm.candidates(snap, k.radiusKm * 1000.0, k.keepOutM.toDouble(), 80.0)
+                candidateCache = Osm.candidates(snap, k.radiusKm * 1000.0, k.keepOutM.toDouble(), 80.0, zoneM = k.zoneM.toDouble())
                 candidateKey = ck
             }
             candidateCache
@@ -665,7 +665,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         else if (wallM > 0) notes.add("The wall check needs road data (it uses the airport boundary). Download it in Settings.")
         if (decision.confidence == Confidence.LOW) notes.add("The runway direction is a weak call (light wind). Check the Live tab or set the flow by hand.")
         if (el < -8) notes.add("The sun is well below the horizon at this time.")
-        if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a bigger radius.")
+        if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a wider search zone in Settings.")
 
         _progress.value = null
         return PlanResult(
