@@ -29,11 +29,34 @@ data class OsmRoad(
 
 data class OsmAeroLine(val kind: String, val points: List<LatLon>)
 
+/** A named village, suburb or neighbourhood, used to say where a spot is. */
+data class OsmPlace(val name: String, val kind: String, val pos: LatLon)
+
 data class OsmSnapshot(
     val roads: List<OsmRoad>,
     val aeroLines: List<OsmAeroLine>,
     val aerodrome: List<List<LatLon>>,
-)
+    val places: List<OsmPlace> = emptyList(),
+) {
+    /** The closest named place within [maxM] metres of [p]; bigger settlements win a near tie. */
+    fun nearestPlace(p: LatLon, maxM: Double = 3000.0): Pair<OsmPlace, Double>? =
+        places.map { it to Geo.distance(p, it.pos) }
+            .filter { it.second <= maxM }
+            .minByOrNull { (pl, d) -> d - if (pl.kind == "town" || pl.kind == "suburb") 300.0 else 0.0 }
+
+    /** The closest named road within [maxM] metres of [p], with its distance. Measured to the road's vertices. */
+    fun nearestNamedRoad(p: LatLon, maxM: Double = 200.0): Pair<OsmRoad, Double>? {
+        var best: Pair<OsmRoad, Double>? = null
+        for (r in roads) {
+            if (r.name == null) continue
+            for (q in r.points) {
+                val d = Geo.distance(p, q)
+                if (d <= maxM && (best == null || d < best.second)) best = r to d
+            }
+        }
+        return best
+    }
+}
 
 object Osm {
     /** Overpass QL for drivable roads within [radiusM] of the airport. */
@@ -68,6 +91,7 @@ object Osm {
         val roads = LinkedHashMap<Long, OsmRoad>()
         val lines = ArrayList<OsmAeroLine>()
         val aerodrome = ArrayList<List<LatLon>>()
+        val places = LinkedHashMap<Long, OsmPlace>()
         for (body in bodies) {
             val root = Json.parseToJsonElement(body).jsonObject
             val els: JsonArray = root["elements"]?.jsonArray ?: continue
@@ -76,7 +100,13 @@ object Osm {
                 val id = e["id"]?.jsonPrimitive?.longOrNull ?: 0L
                 val hw = e.tag("highway")
                 val aw = e.tag("aeroway")
-                if (hw != null) {
+                val pl = e.tag("place")
+                if (pl != null && e["type"]?.jsonPrimitive?.content == "node") {
+                    val la = e["lat"]?.jsonPrimitive?.doubleOrNull
+                    val lo = e["lon"]?.jsonPrimitive?.doubleOrNull
+                    val nm = e.tag("name")
+                    if (la != null && lo != null && nm != null) places[id] = OsmPlace(nm, pl, LatLon(la, lo))
+                } else if (hw != null) {
                     val g = geometry(e)
                     if (g.size >= 2) roads[id] = OsmRoad(id, e.tag("name"), hw, e.tag("access"), e.tag("service"), g, e.tag("bridge"), e.tag("layer")?.toIntOrNull())
                 } else if (aw != null) {
@@ -95,7 +125,7 @@ object Osm {
                 }
             }
         }
-        return OsmSnapshot(roads.values.toList(), lines, aerodrome)
+        return OsmSnapshot(roads.values.toList(), lines, aerodrome, places.values.toList())
     }
 
     private val blockedAccess = setOf("private", "no", "military", "customers", "delivery", "agricultural", "forestry")

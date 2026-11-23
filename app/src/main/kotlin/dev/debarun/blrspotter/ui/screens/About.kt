@@ -33,7 +33,7 @@ private data class Source(val name: String, val use: String, val licence: String
 
 private val sources = listOf(
     Source("OpenStreetMap", "Roads, runways and the airport boundary", "ODbL, © OpenStreetMap contributors"),
-    Source("Overpass API", "Serves the OpenStreetMap road data", "Public servers, fair use"),
+    Source("Overpass API", "Serves updated OpenStreetMap road data. A snapshot of the airport area (23 Nov 2026) is built in", "Public servers, fair use. © OpenStreetMap contributors, ODbL"),
     Source("adsb.lol", "Live aircraft positions (ADS-B)", "ODbL, community receivers"),
     Source("NOAA Aviation Weather Center", "Airport weather report (METAR) for VOBL", "US government data"),
     Source("Open-Meteo", "Wind and cloud forecast", "CC BY 4.0"),

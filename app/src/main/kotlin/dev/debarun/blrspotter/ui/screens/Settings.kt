@@ -144,7 +144,7 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
                 Text("Road data", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     "${roads.have} of ${roads.total} map tiles stored" +
-                        (roads.updatedMs?.let { " · updated ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" } ?: ""),
+                        (roads.updatedMs?.let { " · updated ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" } ?: " · built-in OpenStreetMap snapshot, 23 Nov 2026"),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (roads.busy) {

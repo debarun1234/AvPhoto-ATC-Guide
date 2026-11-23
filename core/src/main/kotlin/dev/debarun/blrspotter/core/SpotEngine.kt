@@ -67,6 +67,8 @@ data class ScoredSpot(
     /** Share of the aircraft's height visible over the boundary wall, percent. */
     val viewPct: Int = 100,
     val viewConfirmed: Boolean = false,
+    /** Plain-language directions for this spot. Filled in after ranking, once place names are known. */
+    val brief: SpotBrief? = null,
 )
 
 object SpotEngine {

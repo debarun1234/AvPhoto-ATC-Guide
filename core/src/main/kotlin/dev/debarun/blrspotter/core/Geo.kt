@@ -31,6 +31,11 @@ object Geo {
         return if (d > 180.0) 360.0 - d else d
     }
 
+    private val points16 = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+
+    /** 16-point compass name for a bearing. */
+    fun compass(deg: Double): String = points16[(norm360(deg) / 22.5 + 0.5).toInt() % 16]
+
     /** Signed difference a - b, in -180..180. */
     fun signedDiff(a: Double, b: Double): Double {
         var d = norm360(a - b)

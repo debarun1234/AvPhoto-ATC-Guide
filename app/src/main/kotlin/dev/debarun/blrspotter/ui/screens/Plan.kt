@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.SpotBriefBlock
 import dev.debarun.blrspotter.ui.components.SpotterSlider
 
 import androidx.compose.animation.AnimatedVisibility
@@ -253,7 +254,7 @@ private fun SpotCard(rank: Int, sp: ScoredSpot, s: Settings, ctx: android.conten
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             ScoreBadge(sp.score)
             Column(Modifier.weight(1f)) {
-                Text("$rank. ${sp.roadName ?: "Unnamed road"}", style = MaterialTheme.typography.titleMedium)
+                Text("$rank. ${sp.brief?.title ?: sp.roadName ?: "Unnamed road"}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${sp.side.label} · RWY ${sp.runwayIdent} · ${Fmt.dist(sp.subjectDistM, s)} to the action",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -268,12 +269,12 @@ private fun SpotCard(rank: Int, sp: ScoredSpot, s: Settings, ctx: android.conten
             MiniBar("Size", sp.sizeScore, Modifier.weight(1f))
         }
         val rel = Geo.angDiff(sp.lookBearing, sp.sunAzimuth)
-        Text(
+        if (sp.brief != null) SpotBriefBlock(sp.brief!!) else Text(
             "Face ${Fmt.bearing(sp.lookBearing)}. Sun ${if (rel > 120) "behind you" else if (rel < 60) "in front of you" else "to the side"}. " +
                 "Aircraft fills about ${sp.fillPct}% of the frame, seen ${"%.0f".format(sp.aspectDeg)}° off the nose.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Text(
+        if (sp.brief == null) Text(
             when {
                 sp.subjectAlongM < 0 -> "Catch it ${Fmt.dist(-sp.subjectAlongM, s)} before the threshold, ${"%.0f".format(sp.elevationDeg)}° above the horizon."
                 sp.subjectAlongM <= 4000 -> "Catch it ${Fmt.dist(sp.subjectAlongM, s)} down the runway from the ${sp.runwayIdent} end."

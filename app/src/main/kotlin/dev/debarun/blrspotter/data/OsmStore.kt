@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.data
 
+import android.content.res.AssetManager
 import dev.debarun.blrspotter.core.Blr
 import dev.debarun.blrspotter.core.Geo
 import dev.debarun.blrspotter.core.Osm
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.zip.GZIPInputStream
 import kotlin.math.cos
 import kotlin.math.floor
 
@@ -16,8 +18,12 @@ import kotlin.math.floor
  * Public road data from OpenStreetMap (Overpass API), kept on disk in 0.05 degree tiles so that a bigger
  * search radius only downloads what is missing. Public Overpass servers are busy, so every tile is tried
  * across several mirrors with a short back-off.
+ *
+ * The app also ships a snapshot of OpenStreetMap for the area around the airport (roads, airfield outline,
+ * village names), so planning works at once and never depends on those servers. Downloaded tiles are newer
+ * and replace the built-in ways with the same id.
  */
-class OsmStore(private val dir: File) {
+class OsmStore(private val dir: File, private val assets: AssetManager? = null) {
     data class Tile(val i: Int, val j: Int) {
         val south get() = i * STEP
         val west get() = j * STEP
@@ -29,6 +35,7 @@ class OsmStore(private val dir: File) {
     data class Progress(val done: Int, val total: Int, val failed: Int)
 
     private val endpoints = listOf(
+        "https://overpass.openstreetmap.fr/api/interpreter",
         "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
@@ -54,12 +61,22 @@ class OsmStore(private val dir: File) {
 
     private fun fileOf(name: String) = File(dir, name)
 
-    fun hasAirfield() = fileOf("airfield.json").exists()
+    private fun hasBundle(name: String): Boolean = assets != null && runCatching { assets.open("osm/$name").close() }.isSuccess
 
-    /** Tiles already on disk vs tiles needed for [radiusKm]. */
+    private fun bundled(name: String): String? = assets?.let { a ->
+        runCatching { GZIPInputStream(a.open("osm/$name")).bufferedReader().use { it.readText() } }.getOrNull()
+    }
+
+    /** The built-in snapshot holds everything in this box, which reaches about 10 km from the airport. */
+    private fun bundleCovers(t: Tile) = hasBundle("roads.json.gz") &&
+        t.south >= BUNDLE_SOUTH - 1e-9 && t.north <= BUNDLE_NORTH + 1e-9 && t.west >= BUNDLE_WEST - 1e-9 && t.east <= BUNDLE_EAST + 1e-9
+
+    fun hasAirfield() = fileOf("airfield.json").exists() || hasBundle("airfield.json.gz")
+
+    /** Tiles available (downloaded or built in) vs tiles needed for [radiusKm]. */
     fun coverage(radiusKm: Int): Pair<Int, Int> {
         val t = tilesFor(radiusKm)
-        return t.count { fileOf(it.file).exists() } to t.size
+        return t.count { fileOf(it.file).exists() || bundleCovers(it) } to t.size
     }
 
     fun lastUpdatedMs(): Long? = dir.listFiles()?.maxOfOrNull { it.lastModified() }?.takeIf { it > 0 }
@@ -87,7 +104,7 @@ class OsmStore(private val dir: File) {
     suspend fun download(radiusKm: Int, force: Boolean = false, onProgress: (Progress) -> Unit): Progress {
         val tiles = tilesFor(radiusKm)
         val needAirfield = force || !hasAirfield()
-        val todo = tiles.filter { force || !fileOf(it.file).exists() }
+        val todo = tiles.filter { force || !(fileOf(it.file).exists() || bundleCovers(it)) }
         val total = todo.size + if (needAirfield) 1 else 0
         var done = 0
         var failed = 0
@@ -126,7 +143,11 @@ class OsmStore(private val dir: File) {
     /** Merged snapshot of everything on disk for this radius, or null when nothing usable is stored. */
     suspend fun snapshot(radiusKm: Int): OsmSnapshot? = withContext(Dispatchers.Default) {
         val parts = ArrayList<String>()
-        if (hasAirfield()) parts.add(fileOf("airfield.json").readText())
+        // built-in data first: anything downloaded later overrides it
+        bundled("airfield.json.gz")?.let(parts::add)
+        bundled("places.json.gz")?.let(parts::add)
+        bundled("roads.json.gz")?.let(parts::add)
+        if (fileOf("airfield.json").exists()) parts.add(fileOf("airfield.json").readText())
         for (t in tilesFor(radiusKm)) {
             val f = fileOf(t.file)
             if (f.exists()) parts.add(f.readText())
@@ -141,5 +162,9 @@ class OsmStore(private val dir: File) {
 
     companion object {
         const val STEP = 0.05
+        const val BUNDLE_SOUTH = 13.10
+        const val BUNDLE_NORTH = 13.30
+        const val BUNDLE_WEST = 77.60
+        const val BUNDLE_EAST = 77.80
     }
 }

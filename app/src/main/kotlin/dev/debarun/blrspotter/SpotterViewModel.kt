@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dev.debarun.blrspotter.core.Adsb
 import dev.debarun.blrspotter.data.WorldFeed
 import dev.debarun.blrspotter.core.GeoBox
+import dev.debarun.blrspotter.core.SpotBrief
 import dev.debarun.blrspotter.core.Lookup
 import dev.debarun.blrspotter.core.QueryKind
 import dev.debarun.blrspotter.core.RouteInfo
@@ -37,6 +38,7 @@ import dev.debarun.blrspotter.core.SpotEngine
 import dev.debarun.blrspotter.core.Sun
 import dev.debarun.blrspotter.core.Traffic
 import dev.debarun.blrspotter.core.Weather
+import dev.debarun.blrspotter.data.DistUnit
 import dev.debarun.blrspotter.data.FlowMode
 import dev.debarun.blrspotter.data.Net
 import dev.debarun.blrspotter.data.OsmStore
@@ -72,6 +74,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 data class Fetched<T>(
     val value: T? = null,
@@ -162,14 +165,14 @@ private data class PlanKey(
     val flowMode: FlowMode, val shot: Shot, val light: dev.debarun.blrspotter.core.LightPref,
     val cls: dev.debarun.blrspotter.core.AircraftClass, val north: Boolean, val south: Boolean,
     val lensMm: Float, val goldenTop: Int, val radiusKm: Int, val keepOutM: Int, val calmKt: Int,
-    val wallFt: Int,
+    val wallFt: Int, val imperial: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = SettingsRepo(app)
     private val savedStore = SavedStore(app)
-    private val osm = OsmStore(File(app.filesDir, "osm"))
+    private val osm = OsmStore(File(app.filesDir, "osm"), app.assets)
 
     val settings: StateFlow<Settings> = repo.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val saved: StateFlow<List<SavedSpot>> = savedStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -215,7 +218,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val key = settings.map {
             PlanKey(it.flowMode, it.shot, it.light, it.aircraftClass, it.sideNorth, it.sideSouth, it.lensMm,
-                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt, it.wallFt)
+                it.goldenTop, it.radiusKm, it.keepOutM, it.calmKt, it.wallFt, it.distUnit == DistUnit.IMPERIAL)
         }.distinctUntilChanged()
         val minute = _now.map { it.epochSecond / 60 }.distinctUntilChanged()
         val a = combine(key, _plan, flowNow, forecast, snapshot) { k, p, f, fc, sn -> listOf<Any?>(k, p, f, fc.value, sn) }
@@ -537,7 +540,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         osm.clear()
         snapshot.value = null
         val (have, total) = osm.coverage(settings.value.radiusKm)
-        _roads.value = RoadsState(have = have, total = total, message = "Road data removed")
+        _roads.value = RoadsState(have = have, total = total, message = "Downloaded road data removed. The built-in data stays.")
     }
 
     // ---------------------------------------------------------------- the planner
@@ -640,7 +643,11 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             SpotEngine.evaluate(marked(c), req)?.let(scored::add)
         }
         step("Picking the best spots", 0.93f, "Scored ${scored.size} places")
-        val spots = SpotEngine.select(scored, 8)
+        val dist: (Double) -> String = if (k.imperial) { m ->
+            val ft = m * 3.28084
+            if (ft < 2640) "${(ft / 10).roundToInt() * 10} ft" else "%.1f mi".format(m / 1609.344)
+        } else { m -> if (m < 1000) "${(m / 10).roundToInt() * 10} m" else "%.1f km".format(m / 1000) }
+        val spots = SpotEngine.select(scored, 8).map { it.copy(brief = SpotBrief.of(it, req, snap, wallM, dist)) }
         val savedScores = i.saved.associate { it.id to SpotEngine.evaluate(Candidate(LatLon(it.lat, it.lon), viewOverride = when (it.view) { "ok" -> true; "blocked" -> false; else -> null }), req) }
 
         val wx = i.forecast?.let { Weather.nearest(it, timeUsed) }?.takeIf { abs(Duration.between(it.time, timeUsed).toHours()) <= 2 }

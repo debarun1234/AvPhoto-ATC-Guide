@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.SpotBriefBlock
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -188,14 +189,14 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goL
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         ScoreBadge(top.score, size = 56)
                         Column(Modifier.weight(1f)) {
-                            Text(top.roadName ?: "Unnamed road", style = MaterialTheme.typography.titleMedium)
+                            Text(top.brief?.title ?: top.roadName ?: "Unnamed road", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "${p.request.shot.label} · RWY ${top.runwayIdent} · ${Fmt.dist(top.subjectDistM, s)} to the action",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    Text(
+                    top.brief?.let { SpotBriefBlock(it) } ?: Text(
                         "Face ${Fmt.bearing(top.lookBearing)}. The sun is at ${Fmt.bearing(top.sunAzimuth)}, " +
                             (if (Geo.angDiff(top.lookBearing, top.sunAzimuth) > 120) "behind you." else if (Geo.angDiff(top.lookBearing, top.sunAzimuth) < 60) "in front of you." else "off to the side."),
                         style = MaterialTheme.typography.bodyMedium,
@@ -208,7 +209,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goL
                     p.notes.firstOrNull()?.let { Note(it, warn = true) }
                 }
                 if (!roads.busy && roads.have < roads.total) {
-                    Note("Road data covers ${roads.have} of ${roads.total} map tiles. Download the rest in Settings for better spots.")
+                    Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search radius, so some places to stand may be missing. Download the rest in Settings.")
                 }
             }
         }

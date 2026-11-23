@@ -347,9 +347,9 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ScoreBadge(sp.score)
                     Column(Modifier.weight(1f)) {
-                        Text("$idx. ${sp.roadName ?: "Unnamed road"}", style = MaterialTheme.typography.titleMedium)
+                        Text("$idx. ${sp.brief?.title ?: sp.roadName ?: "Unnamed road"}", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "RWY ${sp.runwayIdent} · face ${Fmt.bearing(sp.lookBearing)} · ${Fmt.dist(sp.subjectDistM, s)} to the action",
+                            sp.brief?.where ?: "RWY ${sp.runwayIdent} · face ${Fmt.bearing(sp.lookBearing)} · ${Fmt.dist(sp.subjectDistM, s)} to the action",
                             style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                         )
                     }
