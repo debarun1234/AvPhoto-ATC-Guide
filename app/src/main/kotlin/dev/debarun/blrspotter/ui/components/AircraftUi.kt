@@ -108,7 +108,7 @@ fun AircraftCard(
     ac: Aircraft, details: AircraftDetails?, following: Boolean,
     onFollow: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    SpotterCard(modifier, container = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    SpotterCard(modifier, container = MaterialTheme.colorScheme.surfaceContainerHigh, opacity = 0.95f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(ac.callsign ?: ac.reg ?: ac.hex.uppercase(), style = MaterialTheme.typography.titleLarge)

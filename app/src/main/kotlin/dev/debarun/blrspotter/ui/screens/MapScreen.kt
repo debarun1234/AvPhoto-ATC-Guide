@@ -374,7 +374,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
             val idx = spots.indexOf(sp) + 1
             SpotterCard(
                 Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = pad.calculateBottomPadding() + 12.dp),
-                container = cs.surfaceContainerHigh,
+                container = cs.surfaceContainerHigh, opacity = 0.95f,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ScoreBadge(sp.score)

@@ -52,6 +52,8 @@ fun SpotterCard(
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(20.dp),
+    /** Fill opacity; leave null for the frosted default. Cards over the map ask for more so text stays readable. */
+    opacity: Float? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(24.dp)
@@ -59,7 +61,7 @@ fun SpotterCard(
     // translucent so the backdrop washes show through, with a lit edge: the glass look
     Surface(
         m, shape = shape,
-        color = container.copy(alpha = if (isDarkScheme()) 0.58f else 0.66f),
+        color = container.copy(alpha = opacity ?: if (isDarkScheme()) 0.58f else 0.66f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, glassEdge()),
     ) {
