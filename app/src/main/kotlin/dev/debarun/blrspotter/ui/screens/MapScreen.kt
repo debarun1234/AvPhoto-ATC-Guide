@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.TrailOverlay
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.ColorMatrix
@@ -173,6 +174,8 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
         }
     }
     val aircraftOverlay = remember(map) { AircraftOverlay(map) }
+    val trailOverlay = remember(map) { TrailOverlay(map) }
+    val trail by vm.trail.collectAsStateWithLifecycle()
     SideEffect { aircraftOverlay.onTap = { ac -> vm.select(ac?.hex); if (ac != null) selected = null } }
     val myLoc = remember { MyLocationNewOverlay(GpsMyLocationProvider(ctx), map) }
 
@@ -315,6 +318,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                         setOnMarkerClickListener { _, _ -> true }
                     })
                 }
+                m.overlays.add(trailOverlay)
                 if (s.showTraffic) m.overlays.add(aircraftOverlay)
                 spots.forEachIndexed { i, sp ->
                     m.overlays.add(Marker(m).apply {
@@ -327,6 +331,11 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                 }
                 if (locatedNow) m.overlays.add(myLoc)
                 }
+                trailOverlay.points = if (trail.on && trail.hex == selectedHex && trail.points.isNotEmpty()) {
+                    // end the ribbon on the aircraft's latest position so it reaches the plane
+                    val now = world.aircraft.firstOrNull { it.hex == selectedHex }
+                    trail.points + listOfNotNull(now?.pos?.let { dev.debarun.blrspotter.core.TrailPoint(it, now.altFt?.toDouble(), now.onGround) })
+                } else emptyList()
                 aircraftOverlay.aircraft = world.aircraft
                 aircraftOverlay.fetchedAtMs = world.at?.toEpochMilli() ?: 0L
                 aircraftOverlay.selectedHex = selectedHex
@@ -351,7 +360,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
         }
 
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) 270.dp else if (selected != null) 190.dp else 12.dp)),
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) (if (trail.on && trail.points.isNotEmpty()) 350.dp else 290.dp) else if (selected != null) 190.dp else 12.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MapControls(
@@ -364,7 +373,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
 
         selectedAc?.let { ac ->
             AircraftCard(
-                ac, details?.takeIf { it.hex == ac.hex }, following,
+                ac, details?.takeIf { it.hex == ac.hex }, following, trail, onTrail = { vm.toggleTrail() },
                 onFollow = { vm.toggleFollow() }, onClose = { vm.select(null) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = pad.calculateBottomPadding() + 12.dp),
             )

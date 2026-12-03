@@ -1,5 +1,8 @@
 package dev.debarun.blrspotter.ui.components
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,6 +109,7 @@ fun AircraftSearchBar(vm: SpotterViewModel, modifier: Modifier = Modifier, onPic
 @Composable
 fun AircraftCard(
     ac: Aircraft, details: AircraftDetails?, following: Boolean,
+    trail: dev.debarun.blrspotter.TrailState, onTrail: () -> Unit,
     onFollow: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
     SpotterCard(modifier, container = MaterialTheme.colorScheme.surfaceContainerHigh, opacity = 0.95f) {
@@ -149,9 +153,32 @@ fun AircraftCard(
             else "Route comes from the airline schedule and may not match today's flight.",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (following) Button(onClick = onFollow) { Text("Following") } else FilledTonalButton(onClick = onFollow) { Text("Follow") }
+            if (trail.on) Button(onClick = onTrail) { Text("Hide trail") } else FilledTonalButton(onClick = onTrail) { Text("Show trail") }
+            if (trail.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
+        trail.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (trail.on && trail.points.isNotEmpty()) TrailLegend()
+    }
+}
+
+/** Colour key for the trail: altitude from the ground up. */
+@Composable
+private fun TrailLegend() {
+    val colors = dev.debarun.blrspotter.core.Trail.stops.map { androidx.compose.ui.graphics.Color(it.second) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().height(8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(colors)),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("ground", "10,000 ft", "25,000 ft", "40,000 ft").forEach {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Trail from the start of this flight. Colour shows altitude.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

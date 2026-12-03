@@ -1,5 +1,7 @@
 package dev.debarun.blrspotter
 
+import dev.debarun.blrspotter.core.TrailPoint
+import dev.debarun.blrspotter.core.Trail
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -113,6 +115,15 @@ data class AircraftDetails(
     val routeStatus: RouteStatus = RouteStatus.NONE,
     val info: AircraftInfo? = null,
     val loading: Boolean = true,
+)
+
+/** The flight path of the selected aircraft, loaded only when asked for. */
+data class TrailState(
+    val hex: String? = null,
+    val on: Boolean = false,
+    val busy: Boolean = false,
+    val points: List<TrailPoint> = emptyList(),
+    val error: String? = null,
 )
 
 data class SearchState(
@@ -342,6 +353,8 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     val following = MutableStateFlow(false)
     private val _details = MutableStateFlow<AircraftDetails?>(null)
     val details: StateFlow<AircraftDetails?> = _details.asStateFlow()
+    private val _trail = MutableStateFlow(TrailState())
+    val trail: StateFlow<TrailState> = _trail.asStateFlow()
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
 
@@ -417,6 +430,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun select(hex: String?) {
+        if (_trail.value.hex != hex) _trail.value = TrailState()
         selectedHex.value = hex
         if (hex == null) { _details.value = null; following.value = false; return }
         _details.value = AircraftDetails(hex)
@@ -436,6 +450,31 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleFollow() { following.value = !following.value }
+
+    /** Show or hide where the selected aircraft has flown. Fetched on demand, never in the default view. */
+    fun toggleTrail() {
+        val hex = selectedHex.value ?: return
+        if (_trail.value.on && _trail.value.hex == hex) { _trail.value = TrailState(); return }
+        _trail.value = TrailState(hex = hex, on = true, busy = true)
+        viewModelScope.launch {
+            val result = try {
+                val pts = Trail.parse(Net.get(Trail.url(hex), 25_000))
+                if (pts.size < 2) TrailState(hex, on = true, error = "No flight history for this aircraft yet.")
+                else TrailState(hex, on = true, points = pts)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val m = e.message.orEmpty()
+                TrailState(hex, on = true, error = when {
+                    m.contains("404") -> "No flight history for this aircraft yet."
+                    m.contains("429") -> "The track service is busy. Try again in a minute."
+                    e is java.io.IOException -> "Can't reach the track service right now."
+                    else -> "Could not load the flight path."
+                })
+            }
+            if (selectedHex.value == hex && _trail.value.on) _trail.value = result
+        }
+    }
 
     /** Route for an aircraft, only if it agrees with where the aircraft is and what it is doing. */
     suspend fun routeLookup(ac: Aircraft): RouteInfo? = routeFor(ac).route
