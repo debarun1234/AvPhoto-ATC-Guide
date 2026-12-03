@@ -35,12 +35,13 @@ object WorldFeed {
     private fun num(d: Double) = String.format(Locale.US, "%.4f", d)
 
     /** Aircraft within [radiusNm] (at most 250) of [center]. [preferFallback] skips adsb.lol, used by the manual refresh. */
-    suspend fun area(center: LatLon, radiusNm: Int, preferFallback: Boolean = false): Area {
+    suspend fun area(center: LatLon, radiusNm: Int, preferFallback: Boolean = false, avoid: String? = null): Area {
         val nm = radiusNm.coerceIn(5, 250)
         val lat = num(center.lat)
         val lon = num(center.lon)
         var firstError: Exception? = null
-        if (!preferFallback) {
+        if (avoid == "adsb.fi") return Area(Adsb.parse(Net.get("$LOL/v2/point/$lat/$lon/$nm", 12_000)), "adsb.lol")
+        if (!preferFallback && avoid != "adsb.lol") {
             try {
                 val l = Adsb.parse(Net.get("$LOL/v2/point/$lat/$lon/$nm", 12_000))
                 return Area(l, "adsb.lol")

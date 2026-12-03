@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter
 
+import dev.debarun.blrspotter.core.Carry
 import dev.debarun.blrspotter.core.TrailPoint
 import dev.debarun.blrspotter.core.Trail
 import android.app.Application
@@ -413,8 +414,16 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                         WorldFeed.area(v.center, nm)
                     }
                 } else WorldFeed.area(v.center, nm)
-                if (force && area.aircraft.isEmpty() && !wide) area = WorldFeed.area(v.center, nm, preferFallback = true)
+                // an empty answer is far more often a source hiccup than an empty sky: ask the other source before believing it
+                if (area.aircraft.isEmpty() && !wide) {
+                    runCatching { WorldFeed.area(v.center, nm, avoid = area.source) }.getOrNull()?.takeIf { it.aircraft.isNotEmpty() }?.let { area = it }
+                }
                 var list = area.aircraft
+                // keep planes that went missing from this one response, for up to a minute, so they do not blink out
+                val before = _world.value
+                if (!wide && !viewChanged && before.at != null) {
+                    list = Carry.merge(before.aircraft, (Instant.now().toEpochMilli() - before.at.toEpochMilli()) / 1000.0, list, v.box)
+                }
                 val sel = selectedHex.value
                 if (sel != null && list.none { it.hex == sel }) {
                     runCatching { WorldFeed.find(QueryKind.HEX, sel) }.getOrNull()?.firstOrNull()?.let { list = list + it }
