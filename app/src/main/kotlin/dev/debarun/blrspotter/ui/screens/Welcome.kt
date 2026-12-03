@@ -4,7 +4,6 @@ import dev.debarun.blrspotter.ui.components.brandBrush
 import dev.debarun.blrspotter.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.Image
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,7 +60,7 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.blr_mark), null, Modifier.height(26.dp).aspectRatio(453f / 390f))
+                Image(painterResource(R.drawable.app_logo), null, Modifier.size(30.dp))
                 Spacer(Modifier.width(10.dp))
                 Text("BLR Spotter", style = MaterialTheme.typography.titleMedium.copy(brush = brandBrush()))
             }

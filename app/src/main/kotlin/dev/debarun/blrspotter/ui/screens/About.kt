@@ -1,13 +1,11 @@
 package dev.debarun.blrspotter.ui.screens
 
-import dev.debarun.blrspotter.ui.components.glassEdge
 import dev.debarun.blrspotter.ui.components.brandBrush
 import dev.debarun.blrspotter.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,10 +68,7 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val logoShape = RoundedCornerShape(28.dp)
-                Box(
-                    Modifier.clip(logoShape).background(Color.White.copy(alpha = 0.92f)).border(1.dp, glassEdge(), logoShape).padding(horizontal = 20.dp, vertical = 8.dp),
-                ) { Image(painterResource(R.drawable.blr_logo), "Kempegowda International Airport Bengaluru logo", Modifier.height(150.dp)) }
+                Image(painterResource(R.drawable.app_logo), "BLR Spotter logo", Modifier.size(96.dp))
                 Text("BLR Spotter", style = MaterialTheme.typography.headlineMedium.copy(brush = brandBrush()))
                 Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
@@ -81,7 +76,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Unofficial app. The airport name and logo belong to Bangalore International Airport Limited and are used here only to identify the airport.",
+                    "Unofficial app, not affiliated with Bangalore International Airport Limited. The airport name and mark are theirs and are used only to identify the airport.",
                     style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
