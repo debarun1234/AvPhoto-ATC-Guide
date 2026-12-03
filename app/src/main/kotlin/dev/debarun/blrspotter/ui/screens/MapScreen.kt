@@ -51,6 +51,7 @@ import dev.debarun.blrspotter.core.MovementKind
 import dev.debarun.blrspotter.core.ScoredSpot
 import dev.debarun.blrspotter.data.MapStyle
 import dev.debarun.blrspotter.ui.Fmt
+import dev.debarun.blrspotter.ui.components.MapControls
 import dev.debarun.blrspotter.ui.components.MapIcons
 import dev.debarun.blrspotter.ui.components.ScoreBadge
 import dev.debarun.blrspotter.ui.components.SpotterCard
@@ -353,11 +354,12 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
             Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) 270.dp else if (selected != null) 190.dp else 12.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SmallFloatingActionButton(onClick = { vm.refreshWorld(force = true) }) {
-                if (world.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("⟳")
-            }
-            SmallFloatingActionButton(onClick = { locate() }) { Text("◎") }
-            SmallFloatingActionButton(onClick = { map.controller.animateTo(GeoPoint(Blr.arp.lat, Blr.arp.lon)); map.controller.setZoom(12.6) }) { Text("✈") }
+            MapControls(
+                busy = world.busy,
+                onScan = { vm.refreshWorld(force = true) },
+                onLocate = { locate() },
+                onAirport = { map.controller.animateTo(GeoPoint(Blr.arp.lat, Blr.arp.lon)); map.controller.setZoom(12.6) },
+            )
         }
 
         selectedAc?.let { ac ->

@@ -2,6 +2,8 @@ package dev.debarun.blrspotter.ui.components
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
@@ -22,6 +24,29 @@ object AppIcons {
         pathData = PathParser().parsePathString(path).toNodes(),
         fill = SolidColor(Color.Black),
     ).build()
+
+    private fun lineIcon(name: String, path: String, width: Float = 1.8f) = ImageVector.Builder(
+        name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).addPath(
+        pathData = PathParser().parsePathString(path).toNodes(),
+        stroke = SolidColor(Color.Black), strokeLineWidth = width,
+        strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+    ).build()
+
+    /** Radar scope: two range rings and a sweep line. */
+    val Radar: ImageVector by lazy {
+        lineIcon("Radar", "M12,3a9,9 0 1,0 0.01,0z M12,7.5a4.5,4.5 0 1,0 0.01,0z M12,12L18.4,5.6 M12,12h0.01")
+    }
+
+    /** Crosshair: the position-fix marker. */
+    val Crosshair: ImageVector by lazy {
+        lineIcon("Crosshair", "M12,7a5,5 0 1,0 0.01,0z M12,2v3 M12,19v3 M2,12h3 M19,12h3 M12,12h0.01")
+    }
+
+    /** Runway seen in perspective: edge lines converging, dashed centreline. */
+    val Runway: ImageVector by lazy {
+        lineIcon("Runway", "M7.5,21L10.5,3 M16.5,21L13.5,3 M12,20v-2.5 M12,15v-2.5 M12,10v-2 M12,6v-1.5")
+    }
 
     val Flight: ImageVector by lazy { icon("Flight", FLIGHT_PATH) }
     val Sun: ImageVector by lazy { icon("Sun", SUN_PATH) }
