@@ -99,7 +99,7 @@ private fun SliderRow(title: String, valueText: String, value: Float, range: Clo
 }
 
 @Composable
-fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit, onWelcome: () -> Unit) {
+fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit, onWelcome: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val roads by vm.roads.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
@@ -107,14 +107,11 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 8.dp, bottom = pad.calculateBottomPadding() + 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            Row(Modifier.statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Text("Settings", style = MaterialTheme.typography.headlineMedium)
-            }
+            Text("Settings", Modifier.statusBarsPadding().padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge)
         }
 
         item {

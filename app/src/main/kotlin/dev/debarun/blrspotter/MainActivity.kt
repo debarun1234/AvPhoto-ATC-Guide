@@ -7,6 +7,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -59,14 +66,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: AppIcons.NavIcon)
 
 private val tabs = listOf(
-    Tab("home", "Now", AppIcons.Sun),
-    Tab("map", "Map", Icons.Default.Place),
-    Tab("plan", "Plan", Icons.Default.DateRange),
-    Tab("saved", "Saved", Icons.Default.Star),
+    Tab("home", "Now", AppIcons.NavNow),
+    Tab("map", "Map", AppIcons.NavMap),
+    Tab("plan", "Plan", AppIcons.NavPlan),
+    Tab("settings", "Settings", AppIcons.NavSettings),
 )
+
+/** Screens that open on top of the tabs. Going back from one slides it off to the right like a card. */
+private val cardRoutes = setOf("saved", "about", "welcome")
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.cardOut(): ExitTransition =
+    if (initialState.destination.route in cardRoutes) slideOutHorizontally(tween<IntOffset>(260, easing = FastOutSlowInEasing)) { it } else ExitTransition.None
+
+/** A card needs its own background, or the page underneath shows through while it slides. */
+@Composable
+private fun CardScreen(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+}
 
 @Composable
 private fun AppRoot(vm: SpotterViewModel) {
@@ -96,10 +115,17 @@ private fun AppRoot(vm: SpotterViewModel) {
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    val cs = MaterialTheme.colorScheme
                     tabs.forEach { t ->
+                        val sel = route == t.route
                         NavigationBarItem(
-                            selected = route == t.route, onClick = { go(t.route) },
-                            icon = { Icon(t.icon, t.label) }, label = { Text(t.label) },
+                            selected = sel, onClick = { go(t.route) },
+                            icon = { Icon(if (sel) t.icon.active else t.icon.line, t.label) }, label = { Text(t.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = cs.onPrimaryContainer, selectedTextColor = cs.onSurface,
+                                indicatorColor = cs.primaryContainer,
+                                unselectedIconColor = cs.onSurfaceVariant, unselectedTextColor = cs.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
@@ -111,24 +137,21 @@ private fun AppRoot(vm: SpotterViewModel) {
                 enterTransition = { EnterTransition.None },
                 exitTransition = { ExitTransition.None },
                 popEnterTransition = { EnterTransition.None },
-                popExitTransition = { ExitTransition.None },
+                popExitTransition = { cardOut() },
                 predictivePopEnterTransition = { EnterTransition.None },
-                predictivePopExitTransition = { ExitTransition.None },
+                predictivePopExitTransition = { cardOut() },
             ) {
                 composable("welcome") {
-                    WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } }
+                    CardScreen { WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
                 }
-                composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSettings = { nav.navigate("settings") }) }
+                composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSaved = { nav.navigate("saved") { launchSingleTop = true } }) }
                 composable("map") { MapScreen(vm, pad) }
                 composable("plan") { PlanScreen(vm, pad, goMap = { go("map") }) }
-                composable("saved") { SavedScreen(vm, pad, goMap = { go("map") }) }
+                composable("saved") { CardScreen { SavedScreen(vm, pad, goMap = { go("map") }, onBack = { nav.popBackStack() }) } }
                 composable("settings") {
-                    SettingsScreen(
-                        vm, onBack = { nav.popBackStack() }, onAbout = { nav.navigate("about") },
-                        onWelcome = { nav.navigate("welcome") },
-                    )
+                    SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") })
                 }
-                composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
+                composable("about") { CardScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
             }
         }
     }

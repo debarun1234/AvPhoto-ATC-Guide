@@ -74,7 +74,7 @@ fun openNavigation(ctx: android.content.Context, lat: Double, lon: Double, name:
 fun openNavigation(ctx: android.content.Context, spot: ScoredSpot) = openNavigation(ctx, spot.pos.lat, spot.pos.lon, spot.roadName)
 
 @Composable
-fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goMap: () -> Unit, goSettings: () -> Unit) {
+fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goMap: () -> Unit, goSaved: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val plan by vm.planResult.collectAsStateWithLifecycle()
     val flowNow by vm.flowNow.collectAsStateWithLifecycle()
@@ -123,7 +123,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                     Text(headline, style = MaterialTheme.typography.headlineLarge)
                     Text(subline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = goSettings) { Icon(Icons.Default.Settings, "Settings") }
+                IconButton(onClick = goSaved) { Icon(AppIcons.StarLine, "Saved spots") }
             }
         }
 

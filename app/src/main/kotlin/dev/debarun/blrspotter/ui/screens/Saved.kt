@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -37,7 +41,7 @@ import dev.debarun.blrspotter.ui.components.ScoreBadge
 import dev.debarun.blrspotter.ui.components.SpotterCard
 
 @Composable
-fun SavedScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
+fun SavedScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit, onBack: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val plan by vm.planResult.collectAsStateWithLifecycle()
@@ -50,7 +54,8 @@ fun SavedScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.statusBarsPadding().padding(top = 8.dp)) {
+            Column(Modifier.statusBarsPadding().padding(top = 4.dp)) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Text("Saved spots", style = MaterialTheme.typography.headlineLarge)
                 Text(
                     "Places you have kept. Each one is re-scored for the shot, light and time set in Plan.",
