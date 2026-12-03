@@ -24,9 +24,9 @@ fun MapControls(busy: Boolean, onScan: () -> Unit, onLocate: () -> Unit, onAirpo
     Surface(
         modifier,
         shape = RoundedCornerShape(22.dp),
-        color = cs.surfaceContainerHigh.copy(alpha = 0.96f),
+        color = cs.surfaceContainerHigh.copy(alpha = 0.82f),
         shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, glassEdge()),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             IconButton(onClick = onScan, Modifier.size(50.dp)) {

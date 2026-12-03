@@ -23,43 +23,49 @@ import dev.debarun.blrspotter.data.ThemeMode
 val Golden = Color(0xFFFFB547)
 val Sky = Color(0xFF8CC8FF)
 
+/** The Kempegowda International Airport logo colours. */
+val BrandTeal = Color(0xFF04ADAA)
+val BrandCrimson = Color(0xFFDB1E49)
+val BrandYellow = Color(0xFFFFD500)
+val BrandOrange = Color(0xFFF7A709)
+
 private fun dark() = darkColorScheme(
-    primary = Golden, onPrimary = Color(0xFF3B2500),
-    primaryContainer = Color(0xFF5A3A00), onPrimaryContainer = Color(0xFFFFDDB0),
-    secondary = Sky, onSecondary = Color(0xFF00344F),
-    secondaryContainer = Color(0xFF144B6F), onSecondaryContainer = Color(0xFFCDE8FF),
-    tertiary = Color(0xFFFF9B7A), onTertiary = Color(0xFF4A1700),
-    tertiaryContainer = Color(0xFF6A2B13), onTertiaryContainer = Color(0xFFFFDBCF),
-    background = Color(0xFF0A0F1A),
-    onBackground = Color(0xFFE6EAF2),
-    surface = Color(0xFF0A0F1A),
-    onSurface = Color(0xFFE6EAF2),
-    surfaceVariant = Color(0xFF1F2C44), onSurfaceVariant = Color(0xFFA3AEC4),
-    surfaceDim = Color(0xFF070B14),
-    surfaceBright = Color(0xFF222F48),
-    surfaceContainerLowest = Color(0xFF070B14),
-    surfaceContainerLow = Color(0xFF0F1623),
-    surfaceContainer = Color(0xFF131C2C),
-    surfaceContainerHigh = Color(0xFF192438),
-    surfaceContainerHighest = Color(0xFF1F2C44),
-    outline = Color(0xFF5F6E8A), outlineVariant = Color(0xFF27324A),
+    primary = Color(0xFF3FD8D4), onPrimary = Color(0xFF00201F),
+    primaryContainer = Color(0xFF00504E), onPrimaryContainer = Color(0xFFA6F2EF),
+    secondary = Color(0xFFFFD54A), onSecondary = Color(0xFF3B2F00),
+    secondaryContainer = Color(0xFF574500), onSecondaryContainer = Color(0xFFFFE690),
+    tertiary = Color(0xFFFF7B97), onTertiary = Color(0xFF4B0016),
+    tertiaryContainer = Color(0xFF7A1530), onTertiaryContainer = Color(0xFFFFD9E0),
+    background = Color(0xFF061316),
+    onBackground = Color(0xFFE3EFEF),
+    surface = Color(0xFF061316),
+    onSurface = Color(0xFFE3EFEF),
+    surfaceVariant = Color(0xFF1B3234), onSurfaceVariant = Color(0xFFA2BCBD),
+    surfaceDim = Color(0xFF041012),
+    surfaceBright = Color(0xFF1F383B),
+    surfaceContainerLowest = Color(0xFF041012),
+    surfaceContainerLow = Color(0xFF0B1D20),
+    surfaceContainer = Color(0xFF0F262A),
+    surfaceContainerHigh = Color(0xFF153035),
+    surfaceContainerHighest = Color(0xFF1B3A3F),
+    outline = Color(0xFF5E8184), outlineVariant = Color(0xFF244448),
 )
 
 private val light = lightColorScheme(
-    primary = Color(0xFF8A5300), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDDB0), onPrimaryContainer = Color(0xFF2C1700),
-    secondary = Color(0xFF00629B), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCDE5FF), onSecondaryContainer = Color(0xFF001D33),
-    tertiary = Color(0xFFA33F1F), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDBCF), onTertiaryContainer = Color(0xFF390C00),
-    background = Color(0xFFFBF8F2), onBackground = Color(0xFF1C1B17),
-    surface = Color(0xFFFBF8F2), onSurface = Color(0xFF1C1B17),
-    surfaceVariant = Color(0xFFEAE4D8), onSurfaceVariant = Color(0xFF4D4639),
-    surfaceDim = Color(0xFFDDD8CC), surfaceBright = Color(0xFFFBF8F2),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF6F2EA),
-    surfaceContainer = Color(0xFFF0EBE1), surfaceContainerHigh = Color(0xFFEAE4D8),
-    surfaceContainerHighest = Color(0xFFE3DCCE),
-    outline = Color(0xFF7F7667), outlineVariant = Color(0xFFD3CBBB),
+    primary = Color(0xFF00807E), onPrimary = Color.White,
+    primaryContainer = Color(0xFFB4F1EF), onPrimaryContainer = Color(0xFF00201F),
+    secondary = Color(0xFF7A5C00), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE690), onSecondaryContainer = Color(0xFF251A00),
+    tertiary = Color(0xFFB3123A), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFD9E0), onTertiaryContainer = Color(0xFF3F0010),
+    background = Color(0xFFF2F9F8), onBackground = Color(0xFF0F1F20),
+    surface = Color(0xFFF2F9F8), onSurface = Color(0xFF0F1F20),
+    surfaceVariant = Color(0xFFD9E8E7), onSurfaceVariant = Color(0xFF3F5556),
+    surfaceDim = Color(0xFFD0DEDD), surfaceBright = Color(0xFFF2F9F8),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEAF4F3),
+    surfaceContainer = Color(0xFFE3EFEE), surfaceContainerHigh = Color(0xFFDBEAE9),
+    surfaceContainerHighest = Color(0xFFD3E4E3),
+    outline = Color(0xFF6B8586), outlineVariant = Color(0xFFBCD3D2),
 )
 
 private val type = Typography().run {

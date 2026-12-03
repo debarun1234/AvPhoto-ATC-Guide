@@ -1,5 +1,11 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.brandBrush
+import dev.debarun.blrspotter.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,8 +58,13 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
     val roads by vm.roads.collectAsStateWithLifecycle()
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.blr_mark), null, Modifier.height(26.dp).aspectRatio(453f / 390f))
+                Spacer(Modifier.width(10.dp))
+                Text("BLR Spotter", style = MaterialTheme.typography.titleMedium.copy(brush = brandBrush()))
+            }
             if (pager.currentPage < PAGES - 1) TextButton(onClick = { scope.launch { pager.animateScrollToPage(PAGES - 1) } }) { Text("Skip") }
             else Spacer(Modifier.height(48.dp))
         }

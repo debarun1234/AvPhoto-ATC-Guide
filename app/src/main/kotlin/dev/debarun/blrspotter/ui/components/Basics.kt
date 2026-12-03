@@ -56,8 +56,17 @@ fun SpotterCard(
 ) {
     val shape = RoundedCornerShape(24.dp)
     val m = if (onClick != null) modifier.clip(shape).clickable(onClick = onClick) else modifier
-    Surface(m, shape = shape, color = container, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))) {
-        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    // translucent so the backdrop washes show through, with a lit edge: the glass look
+    Surface(
+        m, shape = shape,
+        color = container.copy(alpha = if (isDarkScheme()) 0.58f else 0.66f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, glassEdge()),
+    ) {
+        Column(
+            Modifier.background(glassSheen()).padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        )
     }
 }
 

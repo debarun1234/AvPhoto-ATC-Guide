@@ -1,6 +1,6 @@
 package dev.debarun.blrspotter
 
-import android.graphics.Color
+import androidx.compose.ui.unit.dp
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -38,6 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -48,6 +51,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.debarun.blrspotter.ui.components.AppIcons
+import dev.debarun.blrspotter.ui.components.GlassScreen
+import dev.debarun.blrspotter.ui.components.GlassBackdrop
 import dev.debarun.blrspotter.ui.screens.AboutScreen
 import dev.debarun.blrspotter.ui.screens.HomeScreen
 import dev.debarun.blrspotter.ui.screens.MapScreen
@@ -85,11 +90,9 @@ private val cardRoutes = setOf("saved", "about", "welcome")
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.cardOut(): ExitTransition =
     if (initialState.destination.route in cardRoutes) slideOutHorizontally(tween<IntOffset>(260, easing = FastOutSlowInEasing)) { it } else ExitTransition.None
 
-/** A card needs its own background, or the page underneath shows through while it slides. */
+/** A card carries its own opaque backdrop, or the page underneath shows through while it slides. */
 @Composable
-private fun CardScreen(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
-}
+private fun CardScreen(content: @Composable () -> Unit) = GlassScreen(content)
 
 @Composable
 private fun AppRoot(vm: SpotterViewModel) {
@@ -98,7 +101,7 @@ private fun AppRoot(vm: SpotterViewModel) {
         val dark = isDark(s.theme)
         val act = LocalContext.current as ComponentActivity
         DisposableEffect(dark) {
-            val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             act.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             onDispose { }
         }
@@ -115,10 +118,17 @@ private fun AppRoot(vm: SpotterViewModel) {
             launchSingleTop = true
             restoreState = true
         }
+        Box(Modifier.fillMaxSize()) {
+        GlassBackdrop()
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
             bottomBar = {
-                if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                if (showBar) NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
+                    modifier = Modifier.drawBehind {
+                        drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                    },
+                ) {
                     val cs = MaterialTheme.colorScheme
                     tabs.forEach { t ->
                         val sel = route == t.route
@@ -161,6 +171,7 @@ private fun AppRoot(vm: SpotterViewModel) {
                 // Solid status bar, so scrolling content never runs under the clock and icons.
                 Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(MaterialTheme.colorScheme.background))
             }
+        }
         }
     }
 }

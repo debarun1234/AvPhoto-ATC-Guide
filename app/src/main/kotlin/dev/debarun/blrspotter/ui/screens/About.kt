@@ -1,5 +1,13 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.glassEdge
+import dev.debarun.blrspotter.ui.components.brandBrush
+import dev.debarun.blrspotter.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,15 +69,19 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val logoShape = RoundedCornerShape(28.dp)
                 Box(
-                    Modifier.size(84.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(AppIcons.Flight, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Text("BLR Spotter", style = MaterialTheme.typography.headlineMedium)
+                    Modifier.clip(logoShape).background(Color.White.copy(alpha = 0.92f)).border(1.dp, glassEdge(), logoShape).padding(horizontal = 20.dp, vertical = 8.dp),
+                ) { Image(painterResource(R.drawable.blr_logo), "Kempegowda International Airport Bengaluru logo", Modifier.height(150.dp)) }
+                Text("BLR Spotter", style = MaterialTheme.typography.headlineMedium.copy(brush = brandBrush()))
                 Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "Find the side of Bengaluru airport to stand on for the aircraft and the light you want.",
                     style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                )
+                Text(
+                    "Unofficial app. The airport name and logo belong to Bangalore International Airport Limited and are used here only to identify the airport.",
+                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

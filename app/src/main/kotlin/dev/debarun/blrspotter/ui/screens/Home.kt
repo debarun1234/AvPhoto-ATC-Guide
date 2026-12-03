@@ -1,5 +1,11 @@
 package dev.debarun.blrspotter.ui.screens
 
+import dev.debarun.blrspotter.ui.components.brandBrush
+import dev.debarun.blrspotter.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
 import dev.debarun.blrspotter.ui.components.SpotBriefBlock
 import android.content.Intent
 import dev.debarun.blrspotter.ui.theme.Golden
@@ -114,16 +120,24 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
     ) {
         // what is happening, in one sentence
         item {
-            Row(Modifier.statusBarsPadding().padding(top = 8.dp), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.blr_mark), null, Modifier.height(36.dp).aspectRatio(453f / 390f))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Kempegowda International Airport", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("Bengaluru · VOBL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = goSaved) { Icon(AppIcons.StarLine, "Saved spots") }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Bengaluru airport · ${Fmt.day(today.date)} · ${Fmt.time(now, s)}",
+                        "${Fmt.day(today.date)} · ${Fmt.time(now, s)}",
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(headline, style = MaterialTheme.typography.headlineLarge)
+                    Text(headline, style = MaterialTheme.typography.headlineLarge.copy(brush = brandBrush()))
                     Text(subline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = goSaved) { Icon(AppIcons.StarLine, "Saved spots") }
             }
         }
 
