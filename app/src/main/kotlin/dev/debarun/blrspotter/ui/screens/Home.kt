@@ -2,6 +2,15 @@ package dev.debarun.blrspotter.ui.screens
 
 import dev.debarun.blrspotter.ui.components.SpotBriefBlock
 import android.content.Intent
+import dev.debarun.blrspotter.ui.theme.Golden
+import dev.debarun.blrspotter.ui.components.SectionHead
+import dev.debarun.blrspotter.ui.components.DayBar
+import dev.debarun.blrspotter.core.Flow
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,182 +95,214 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
     val p: PlanResult? = plan
     val top = p?.spots?.firstOrNull()
 
+    val morning = today.window(Sun.Kind.GOLDEN_MORNING)
+    val evening = today.window(Sun.Kind.GOLDEN_EVENING)
+    val windows = listOfNotNull(morning, evening)
+    val active = windows.firstOrNull { it.contains(now) }
+    val upcoming = windows.filter { now.isBefore(it.start) }.minByOrNull { it.start }
+    val (headline, subline) = when {
+        active != null -> "Golden hour is on" to "Ends in ${Fmt.until(now, active.end)}"
+        upcoming != null -> "Golden hour in ${Fmt.until(now, upcoming.start)}" to
+            "${if (upcoming.kind == Sun.Kind.GOLDEN_MORNING) "Morning" else "Evening"} · ${Fmt.range(upcoming.start, upcoming.end, s)}"
+        else -> "Golden hour is over" to "Both windows have passed today. Use Plan to pick another day."
+    }
+
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 28.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        // what is happening, in one sentence
         item {
-            Row(Modifier.statusBarsPadding().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Kempegowda Intl · VOBL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Today at BLR", style = MaterialTheme.typography.headlineLarge)
-                    Text("${Fmt.day(today.date)} · ${Fmt.time(now, s)} IST", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.statusBarsPadding().padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Bengaluru airport · ${Fmt.day(today.date)} · ${Fmt.time(now, s)}",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(headline, style = MaterialTheme.typography.headlineLarge)
+                    Text(subline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = goSettings) { Icon(Icons.Default.Settings, "Settings") }
             }
         }
 
-        // flow + sun dial
+        // the day at a glance
         item {
-            SpotterCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SunDial(
-                        flow = flowNow.flow, sunAz = sunNow.azimuth, sunEl = sunNow.elevation,
-                        goldenMorning = arc(today.window(Sun.Kind.GOLDEN_MORNING)),
-                        goldenEvening = arc(today.window(Sun.Kind.GOLDEN_EVENING)),
-                        standBearing = top?.let { Geo.bearing(Blr.arp, it.pos) },
-                        modifier = Modifier.weight(1.15f),
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Stat("Runway in use", "RWY ${flowNow.flow.runwayNumber}")
-                        Text(
-                            when (flowNow.flow) {
-                                dev.debarun.blrspotter.core.Flow.EAST -> "Landing and departing eastward"
-                                else -> "Landing and departing westward"
-                            },
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Pill(
-                            "${flowNow.source.label} · ${flowNow.confidence.name.lowercase()}",
-                            container = if (flowNow.confidence == Confidence.LOW) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                            content = if (flowNow.confidence == Confidence.LOW) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        Stat("Sun", "${Fmt.bearing(sunNow.azimuth)}")
-                        Text(
-                            if (sunNow.elevation > 0) "%.0f° above the horizon".format(sunNow.elevation) else "Below the horizon",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHead("Today's light", "The gold bars are the golden hours: warm, low light that photographs best.")
+                SpotterCard {
+                    DayBar(today, now)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Sunrise ${today.sunrise?.let { Fmt.time(it, s) } ?: "—"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Sunset ${today.sunset?.let { Fmt.time(it, s) } ?: "—"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    GoldenRow("Morning golden hour", morning, now, s)
+                    GoldenRow("Evening golden hour", evening, now, s)
+                    val wx = forecast.value?.let { Weather.nearest(it, p?.timeUsed ?: now) }
+                    if (p?.skyText != null) Text(p.skyText + (p.cloudPct?.let { " (${it.toInt()}% cloud)" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else if (wx == null && forecast.error != null) Text("Sky forecast unavailable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(flowNow.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        // light today
+        // which way the planes are going, and where the sun is
         item {
-            SpotterCard {
-                SectionTitle("Light today")
-                val rows = listOf(
-                    Triple("Golden hour", today.window(Sun.Kind.GOLDEN_MORNING), "morning"),
-                    Triple("Golden hour", today.window(Sun.Kind.GOLDEN_EVENING), "evening"),
-                )
-                rows.forEach { (name, w, part) ->
-                    if (w != null) {
-                        val state = when {
-                            w.contains(now) -> "now, ends in ${Fmt.until(now, w.end)}"
-                            now.isBefore(w.start) -> "starts in ${Fmt.until(now, w.start)}"
-                            else -> "finished"
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("$name · $part", style = MaterialTheme.typography.titleSmall)
-                                Text(Fmt.range(w.start, w.end, s), style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Pill(state, container = if (w.contains(now)) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                                content = if (w.contains(now)) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Stat("Sunrise", today.sunrise?.let { Fmt.time(it, s) } ?: "—")
-                    Stat("Solar noon", today.solarNoon?.let { Fmt.time(it, s) } ?: "—")
-                    Stat("Sunset", today.sunset?.let { Fmt.time(it, s) } ?: "—")
-                }
-                val wx = forecast.value?.let { Weather.nearest(it, p?.timeUsed ?: now) }
-                if (p?.skyText != null) Text(p.skyText + (p.cloudPct?.let { " (${it.toInt()}% cloud)" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else if (wx == null && forecast.error != null) Text("Sky forecast unavailable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        // best spot
-        item {
-            SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                SectionTitle("Best place to stand") {
-                    if (p != null) Pill(
-                        p.window?.let { if (it.kind == Sun.Kind.GOLDEN_MORNING) "Morning golden" else "Evening golden" } ?: "Custom time",
-                    )
-                }
-                if (p == null) {
-                    Text("Working it out…", style = MaterialTheme.typography.bodyMedium)
-                } else if (top == null) {
-                    Text("No workable spot for the current shot and lens.", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ScoreBadge(top.score, size = 56)
-                        Column(Modifier.weight(1f)) {
-                            Text(top.brief?.title ?: top.roadName ?: "Unnamed road", style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHead("Runway in use", "Which way aircraft are landing and taking off right now.")
+                SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SunDial(
+                            flow = flowNow.flow, sunAz = sunNow.azimuth, sunEl = sunNow.elevation,
+                            goldenMorning = arc(morning),
+                            goldenEvening = arc(evening),
+                            standBearing = top?.let { Geo.bearing(Blr.arp, it.pos) },
+                            modifier = Modifier.weight(1.15f),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("RWY ${flowNow.flow.runwayNumber}", style = MaterialTheme.typography.headlineMedium)
                             Text(
-                                "${p.request.shot.label} · RWY ${top.runwayIdent} · ${Fmt.dist(top.subjectDistM, s)} to the action",
+                                if (flowNow.flow == Flow.EAST) "Aircraft land and take off towards the east." else "Aircraft land and take off towards the west.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Pill(
+                                "${flowNow.source.label} · ${flowNow.confidence.name.lowercase()}",
+                                container = if (flowNow.confidence == Confidence.LOW) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                content = if (flowNow.confidence == Confidence.LOW) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                "Sun ${Fmt.bearing(sunNow.azimuth)}, " + if (sunNow.elevation > 0) "%.0f° up".format(sunNow.elevation) else "below the horizon",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    top.brief?.let { SpotBriefBlock(it) } ?: Text(
-                        "Face ${Fmt.bearing(top.lookBearing)}. The sun is at ${Fmt.bearing(top.sunAzimuth)}, " +
-                            (if (Geo.angDiff(top.lookBearing, top.sunAzimuth) > 120) "behind you." else if (Geo.angDiff(top.lookBearing, top.sunAzimuth) < 60) "in front of you." else "off to the side."),
-                        style = MaterialTheme.typography.bodyMedium,
+                    Text(
+                        "Arrows show which way aircraft move. The dot is the sun, and the gold arc is where it sits during golden hour.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { openNavigation(ctx, top) }) { Text("Navigate") }
-                        FilledTonalButton(onClick = { vm.focus.value = top.pos; goMap() }) { Text("On map") }
-                        FilledTonalButton(onClick = goPlan) { Text("All spots") }
-                    }
-                    p.notes.firstOrNull()?.let { Note(it, warn = true) }
-                }
-                if (!roads.busy && roads.have < roads.total) {
-                    Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search area, so some places to stand may be missing. Download the rest in Settings.")
+                    Text(flowNow.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
-        // live
+        // where to go
         item {
-            SpotterCard(onClick = goMap) {
-                SectionTitle("On approach now") {
-                    IconButton(onClick = { vm.refreshTraffic() }, Modifier.size(32.dp)) { Icon(Icons.Default.Refresh, "Refresh", Modifier.size(18.dp)) }
-                }
-                val t = traffic.value
-                val arrivals = t?.moves?.filter { it.kind == MovementKind.ARRIVAL }?.sortedBy { it.etaSec ?: Int.MAX_VALUE }.orEmpty()
-                when {
-                    t == null && traffic.error != null -> Text("Live traffic unavailable: ${traffic.error}", style = MaterialTheme.typography.bodyMedium)
-                    t == null -> Text("Loading…", style = MaterialTheme.typography.bodyMedium)
-                    arrivals.isEmpty() -> Text("No aircraft lined up on the runway paths right now (${t.aircraft.size} aircraft within 40 nm).", style = MaterialTheme.typography.bodyMedium)
-                    else -> arrivals.take(3).forEach { m ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(AppIcons.Flight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
-                            Column(Modifier.weight(1f)) {
-                                Text("${m.ac.callsign ?: m.ac.reg ?: m.ac.hex} · ${m.ac.type ?: "?"}", style = MaterialTheme.typography.titleSmall)
-                                Text("RWY ${m.runwayIdent} · ${Fmt.alt(m.altAglFt, s)} above field", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHead(
+                    "Best place to stand",
+                    if (p == null) "Working it out…" else
+                        "Ranked for ${p.request.shot.label.lowercase()}, ${p.request.light.label.lowercase()}, " +
+                            (p.window?.let { if (it.kind == Sun.Kind.GOLDEN_MORNING) "morning golden hour" else "evening golden hour" } ?: "your chosen time"),
+                )
+                SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    if (p == null) {
+                        Text("Working it out…", style = MaterialTheme.typography.bodyMedium)
+                    } else if (top == null) {
+                        Text("No workable spot for the current shot and lens.", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            ScoreBadge(top.score, size = 56)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(top.brief?.title ?: top.roadName ?: "Unnamed road", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "RWY ${top.runwayIdent} · ${Fmt.dist(top.subjectDistM, s)} to the action",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            Text(m.etaSec?.let { Fmt.duration(it.toLong()) } ?: "—", style = MaterialTheme.typography.titleSmall)
                         }
+                        top.brief?.let { SpotBriefBlock(it, short = true) } ?: Text(
+                            "Face ${Fmt.bearing(top.lookBearing)}. The sun is at ${Fmt.bearing(top.sunAzimuth)}, " +
+                                (if (Geo.angDiff(top.lookBearing, top.sunAzimuth) > 120) "behind you." else if (Geo.angDiff(top.lookBearing, top.sunAzimuth) < 60) "in front of you." else "off to the side."),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { openNavigation(ctx, top) }) { Text("Navigate") }
+                            FilledTonalButton(onClick = { vm.focus.value = top.pos; goMap() }) { Text("On map") }
+                            TextButton(onClick = goPlan) { Text("All spots") }
+                        }
+                        p.notes.firstOrNull { !it.startsWith("Views assume") }?.let { Note(it, warn = true) }
+                    }
+                    if (!roads.busy && roads.have < roads.total) {
+                        Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search area, so some places to stand may be missing. Download the rest in Settings.")
                     }
                 }
-                Text(
-                    "Updated ${Fmt.age(traffic.at, now)} · community ADS-B receivers, coverage can be patchy",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            }
+        }
+
+        // aircraft about to land
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHead("Coming in", "Aircraft lined up to land, nearest first.") {
+                    IconButton(onClick = { vm.refreshTraffic() }, Modifier.size(32.dp)) { Icon(Icons.Default.Refresh, "Refresh", Modifier.size(18.dp)) }
+                }
+                SpotterCard(onClick = goMap) {
+                    val t = traffic.value
+                    val arrivals = t?.moves?.filter { it.kind == MovementKind.ARRIVAL }?.sortedBy { it.etaSec ?: Int.MAX_VALUE }.orEmpty()
+                    when {
+                        t == null && traffic.error != null -> Text("Live traffic unavailable: ${traffic.error}", style = MaterialTheme.typography.bodyMedium)
+                        t == null -> Text("Loading…", style = MaterialTheme.typography.bodyMedium)
+                        arrivals.isEmpty() -> Text("Nothing lined up on the runway paths right now (${t.aircraft.size} aircraft within 40 nm).", style = MaterialTheme.typography.bodyMedium)
+                        else -> arrivals.take(3).forEach { m ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(AppIcons.Flight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
+                                Column(Modifier.weight(1f)) {
+                                    Text("${m.ac.callsign ?: m.ac.reg ?: m.ac.hex} · ${m.ac.type ?: "?"}", style = MaterialTheme.typography.titleSmall)
+                                    Text("RWY ${m.runwayIdent} · ${Fmt.alt(m.altAglFt, s)} above field", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(m.etaSec?.let { Fmt.duration(it.toLong()) } ?: "—", style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
+                    Text(
+                        "Updated ${Fmt.age(traffic.at, now)} · community ADS-B receivers, so coverage can be patchy",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
         // weather
         item {
             val m = metar.value
-            SpotterCard {
-                SectionTitle("Airport weather")
-                if (m == null) {
-                    Text(metar.error ?: "Loading…", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Stat("Wind", (m.windDir?.let { "%03d°".format(it) } ?: "VRB") + " ${m.windKt} kt" + (m.gustKt?.let { " G$it" } ?: ""))
-                        Stat("Visibility", m.visKm?.let { "%.0f km".format(it) } ?: "—")
-                        Stat("Temp", m.tempC?.let { "%.0f °C".format(it) } ?: "—")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHead("Airport weather", "The latest official report from the airport.")
+                SpotterCard {
+                    if (m == null) {
+                        Text(metar.error ?: "Loading…", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Stat("Wind", (m.windDir?.let { "%03d°".format(it) } ?: "VRB") + " ${m.windKt} kt" + (m.gustKt?.let { " G$it" } ?: ""))
+                            Stat("Visibility", m.visKm?.let { "%.0f km".format(it) } ?: "—")
+                            Stat("Temp", m.tempC?.let { "%.0f °C".format(it) } ?: "—")
+                        }
+                        Text("Reported ${m.time?.let { Fmt.time(it, s) } ?: "—"} IST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(m.raw, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Reported ${m.time?.let { Fmt.time(it, s) } ?: "—"} IST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
+    }
+}
+
+/** One golden-hour line: a gold dot, the name and times, and where it stands now. */
+@Composable
+private fun GoldenRow(name: String, w: Sun.Window?, now: Instant, s: Settings) {
+    if (w == null) return
+    val live = w.contains(now)
+    val state = when {
+        live -> "now · ${Fmt.until(now, w.end)} left"
+        now.isBefore(w.start) -> "in ${Fmt.until(now, w.start)}"
+        else -> "finished"
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(Golden))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleSmall)
+            Text(Fmt.range(w.start, w.end, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Pill(
+            state,
+            container = if (live) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+            content = if (live) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

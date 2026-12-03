@@ -2,6 +2,8 @@ package dev.debarun.blrspotter.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -84,20 +86,36 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
-private fun carto(kind: String) = XYTileSource(
-    "Carto-$kind", 0, 20, 256, ".png",
-    arrayOf("a", "b", "c", "d").map { "https://$it.basemaps.cartocdn.com/${kind}_all/" }.toTypedArray(),
-    "© OpenStreetMap contributors © CARTO",
-)
-
-private fun tileSource(style: MapStyle, dark: Boolean): ITileSource {
-    val eff = if (style == MapStyle.AUTO) (if (dark) MapStyle.DARK else MapStyle.STANDARD) else style
-    return when (eff) {
-        MapStyle.LIGHT -> carto("light")
-        MapStyle.DARK -> carto("dark")
-        else -> TileSourceFactory.MAPNIK
-    }
+/**
+ * Dark map: the standard OpenStreetMap tiles with their colours inverted and turned back 180 degrees in hue,
+ * so water stays blue. This needs no third-party tile service or API key.
+ */
+private val DARK_TILES: ColorMatrixColorFilter by lazy {
+    val invert = ColorMatrix(floatArrayOf(
+        -1f, 0f, 0f, 0f, 255f,
+        0f, -1f, 0f, 0f, 255f,
+        0f, 0f, -1f, 0f, 255f,
+        0f, 0f, 0f, 1f, 0f,
+    ))
+    val hue = ColorMatrix(floatArrayOf(
+        -0.574f, 1.430f, 0.144f, 0f, 0f,
+        0.426f, 0.430f, 0.144f, 0f, 0f,
+        0.426f, 1.430f, -0.856f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    ))
+    val soften = ColorMatrix().apply { setSaturation(0.7f) }
+    val dim = ColorMatrix(floatArrayOf(
+        0.85f, 0f, 0f, 0f, 0f,
+        0f, 0.85f, 0f, 0f, 0f,
+        0f, 0f, 0.85f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    ))
+    invert.postConcat(hue); invert.postConcat(soften); invert.postConcat(dim)
+    ColorMatrixColorFilter(invert)
 }
+
+/** What the map view was last built with, so a refresh of the aircraft does not rebuild the whole map. */
+private class MapBuilt { var key: List<Any?>? = null; var dark: Boolean? = null }
 
 private fun gp(p: LatLon) = GeoPoint(p.lat, p.lon)
 
@@ -124,6 +142,8 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val dark = isDark(s.theme)
+    val darkMap = when (s.mapStyle) { MapStyle.DARK -> true; MapStyle.LIGHT -> false; MapStyle.AUTO -> dark }
+    val built = remember { MapBuilt() }
     val cs = MaterialTheme.colorScheme
     if (s.showTraffic) TrafficPolling(vm, s)
 
@@ -227,7 +247,18 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
             modifier = Modifier.fillMaxSize(),
             factory = { map },
             update = { m ->
-                m.setTileSource(tileSource(s.mapStyle, dark))
+                // tiles: set once; only the colour filter follows the theme
+                if (m.tileProvider.tileSource !== TileSourceFactory.MAPNIK) m.setTileSource(TileSourceFactory.MAPNIK)
+                if (built.dark != darkMap) {
+                    built.dark = darkMap
+                    m.overlayManager.tilesOverlay.setColorFilter(if (darkMap) DARK_TILES else null)
+                }
+                val key = listOf(
+                    flowNow.flow, s.showCorridors, s.showSunRay, p?.sun?.azimuth, saved, spots, selected, locatedNow, s.showTraffic,
+                    colSecondary, colTertiary, colPrimary, colSurface, colOnSurface,
+                )
+                if (built.key != key) {
+                built.key = key
                 m.overlays.clear()
                 m.overlays.add(CopyrightOverlay(ctx))
                 val ctxR = ctx
@@ -283,12 +314,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                         setOnMarkerClickListener { _, _ -> true }
                     })
                 }
-                if (s.showTraffic) {
-                    aircraftOverlay.aircraft = world.aircraft
-                    aircraftOverlay.fetchedAtMs = world.at?.toEpochMilli() ?: 0L
-                    aircraftOverlay.selectedHex = selectedHex
-                    m.overlays.add(aircraftOverlay)
-                }
+                if (s.showTraffic) m.overlays.add(aircraftOverlay)
                 spots.forEachIndexed { i, sp ->
                     m.overlays.add(Marker(m).apply {
                         position = gp(sp.pos)
@@ -299,6 +325,10 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                     })
                 }
                 if (locatedNow) m.overlays.add(myLoc)
+                }
+                aircraftOverlay.aircraft = world.aircraft
+                aircraftOverlay.fetchedAtMs = world.at?.toEpochMilli() ?: 0L
+                aircraftOverlay.selectedHex = selectedHex
                 m.invalidate()
             },
         )

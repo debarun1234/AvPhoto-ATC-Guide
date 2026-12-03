@@ -7,6 +7,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -104,7 +106,15 @@ private fun AppRoot(vm: SpotterViewModel) {
             },
         ) { inner ->
             val pad = if (showBar) PaddingValues(bottom = inner.calculateBottomPadding()) else PaddingValues()
-            NavHost(nav, startDestination = if (s.onboarded) "home" else "welcome", modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                nav, startDestination = if (s.onboarded) "home" else "welcome", modifier = Modifier.fillMaxSize(),
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+                predictivePopEnterTransition = { EnterTransition.None },
+                predictivePopExitTransition = { ExitTransition.None },
+            ) {
                 composable("welcome") {
                     WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } }
                 }

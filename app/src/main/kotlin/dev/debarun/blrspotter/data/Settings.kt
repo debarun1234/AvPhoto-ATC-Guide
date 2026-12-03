@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
-enum class MapStyle(val label: String) { AUTO("Auto"), STANDARD("Standard"), LIGHT("Light"), DARK("Dark") }
+enum class MapStyle(val label: String) { AUTO("Auto"), LIGHT("Light"), DARK("Dark") }
 enum class FlowMode(val label: String) { AUTO("Auto"), EAST("East · 09"), WEST("West · 27") }
 enum class SlotMode(val label: String) { NEXT("Next golden"), MORNING("Morning"), EVENING("Evening"), CUSTOM("Custom") }
 enum class AltUnit(val label: String) { FEET("Feet"), METRES("Metres") }

@@ -2,6 +2,7 @@ package dev.debarun.blrspotter.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,34 +49,52 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** A titled block: a small label above one rounded surface that holds the rows. */
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-    SpotterCard {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        content()
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            title.uppercase(), Modifier.padding(horizontal = 10.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        )
+        SpotterCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp), content = content)
     }
 }
 
 @Composable
+private fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
 private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (sub != null) Hint(sub)
         }
         Switch(checked, onChange)
     }
 }
 
 @Composable
+private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Segmented(options, selected, label, onSelect)
+    }
+}
+
+@Composable
 private fun SliderRow(title: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, onChange: (Float) -> Unit, sub: String? = null) {
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(valueText, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(valueText, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
         }
         SpotterSlider(value, onChange, range, steps = steps)
-        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sub != null) Hint(sub)
     }
 }
 
@@ -88,7 +108,7 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
             Row(Modifier.statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
@@ -98,28 +118,33 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
         }
 
         item {
-            Group("Appearance") {
-                Text("Theme", style = MaterialTheme.typography.bodyLarge)
-                Segmented(ThemeMode.entries, s.theme, { it.label }, { t -> vm.update { it.copy(theme = t) } })
-                ToggleRow("Match wallpaper colours", "Material You palette on Android 12 and later", s.dynamicColor) { v -> vm.update { it.copy(dynamicColor = v) } }
-                ToggleRow("24-hour clock", null, s.clock24) { v -> vm.update { it.copy(clock24 = v) } }
-                Text("Altitude", style = MaterialTheme.typography.bodyLarge)
-                Segmented(AltUnit.entries, s.altUnit, { it.label }, { u -> vm.update { it.copy(altUnit = u) } })
-                Text("Distance", style = MaterialTheme.typography.bodyLarge)
-                Segmented(DistUnit.entries, s.distUnit, { it.label }, { u -> vm.update { it.copy(distUnit = u) } })
+            Section("Appearance") {
+                ChoiceRow("Theme", ThemeMode.entries, s.theme, { it.label }, { t -> vm.update { it.copy(theme = t) } })
+                RowDivider()
+                ToggleRow("Match wallpaper colours", "Material You palette, Android 12 and later", s.dynamicColor) { v -> vm.update { it.copy(dynamicColor = v) } }
             }
         }
 
         item {
-            Group("Light") {
+            Section("Units and time") {
+                ToggleRow("24-hour clock", null, s.clock24) { v -> vm.update { it.copy(clock24 = v) } }
+                RowDivider()
+                ChoiceRow("Altitude", AltUnit.entries, s.altUnit, { it.label }, { u -> vm.update { it.copy(altUnit = u) } })
+                RowDivider()
+                ChoiceRow("Distance", DistUnit.entries, s.distUnit, { it.label }, { u -> vm.update { it.copy(distUnit = u) } })
+            }
+        }
+
+        item {
+            Section("Light") {
                 Text("Golden hour ends when the sun is", style = MaterialTheme.typography.bodyLarge)
                 ChipRow(listOf(4, 6, 8, 10), s.goldenTop, { "$it° up" }, { g -> vm.update { it.copy(goldenTop = g) } })
-                Text("It starts at 4° below the horizon. 6° is the usual photographic convention.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Hint("It starts at 4° below the horizon. 6° is the usual photographic convention.")
             }
         }
 
         item {
-            Group("Spot finder") {
+            Section("Spot finder") {
                 SliderRow(
                     "Stand within", "${s.zoneM} m of the runways", s.zoneM.toFloat(), 500f..5000f, 17,
                     { v ->
@@ -130,54 +155,61 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
                     },
                     "Only places this close to a runway are suggested. Wider means more choice but smaller aircraft.",
                 )
+                RowDivider()
                 SliderRow(
-                    "Keep-out from runways and taxiways", "${s.keepOutM} m", s.keepOutM.toFloat(), 150f..600f, 8,
+                    "Keep-out distance", "${s.keepOutM} m", s.keepOutM.toFloat(), 150f..600f, 8,
                     { v -> vm.update { it.copy(keepOutM = (v / 50).roundToInt() * 50) } },
-                    "Positions closer than this to the airfield are never suggested. The airport boundary is excluded too.",
+                    "Nothing closer than this to a runway or taxiway is suggested. The airport boundary is excluded too.",
                 )
+                RowDivider()
                 SliderRow(
-                    "Airport boundary wall", if (s.wallFt == 0) "Ignore" else "${s.wallFt} ft", s.wallFt.toFloat(), 0f..25f, 24,
+                    "Boundary wall height", if (s.wallFt == 0) "Ignore" else "${s.wallFt} ft", s.wallFt.toFloat(), 0f..25f, 24,
                     { v -> vm.update { it.copy(wallFt = v.roundToInt()) } },
-                    "Spots are dropped or marked down when the wall would hide the aircraft. Flat ground is assumed. Needs road data.",
+                    "Spots are dropped or marked down when the wall would hide the aircraft. Flat ground is assumed.",
                 )
-                Text("Road data", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "${roads.have} of ${roads.total} map tiles stored" +
-                        (roads.updatedMs?.let { " · updated ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" } ?: " · built-in OpenStreetMap snapshot, 23 Nov 2026"),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (roads.busy) {
-                    LinearProgressIndicator(progress = { if (roads.todo == 0) 0f else roads.done / roads.todo.toFloat() }, Modifier.fillMaxWidth())
-                    Text("Downloading ${roads.done} of ${roads.todo}${if (roads.failed > 0) " · ${roads.failed} failed" else ""}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { vm.cancelDownload() }) { Text("Stop") }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { vm.downloadRoads() }) { Text(if (roads.have < roads.total) "Download" else "Check for gaps") }
-                        FilledTonalButton(onClick = { vm.downloadRoads(force = true) }, enabled = roads.have > 0) { Text("Refresh all") }
-                        TextButton(onClick = { confirmRoads = true }, enabled = roads.have > 0) { Text("Remove") }
-                    }
-                }
-                roads.message?.let { Note(it) }
-                Text("Roads come from OpenStreetMap through the public Overpass servers, which can be slow or busy. Partial downloads are kept.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         item {
-            Group("Runway direction and live data") {
+            Section("Road data") {
+                Text(
+                    "${roads.have} of ${roads.total} map tiles stored",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Hint(roads.updatedMs?.let { "Updated ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" } ?: "Built-in OpenStreetMap snapshot, 23 Nov 2026")
+                if (roads.busy) {
+                    LinearProgressIndicator(progress = { if (roads.todo == 0) 0f else roads.done / roads.todo.toFloat() }, Modifier.fillMaxWidth())
+                    Hint("Downloading ${roads.done} of ${roads.todo}${if (roads.failed > 0) " · ${roads.failed} failed" else ""}")
+                    OutlinedButton(onClick = { vm.cancelDownload() }, Modifier.fillMaxWidth()) { Text("Stop") }
+                } else {
+                    Button(onClick = { vm.downloadRoads() }, Modifier.fillMaxWidth()) { Text(if (roads.have < roads.total) "Download" else "Check for gaps") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(onClick = { vm.downloadRoads(force = true) }, Modifier.weight(1f), enabled = roads.have > 0) { Text("Refresh all", maxLines = 1) }
+                        OutlinedButton(onClick = { confirmRoads = true }, Modifier.weight(1f), enabled = roads.have > 0) { Text("Remove", maxLines = 1) }
+                    }
+                }
+                roads.message?.let { Note(it) }
+                Hint("Roads come from OpenStreetMap through the public Overpass servers, which can be slow or busy. Partial downloads are kept.")
+            }
+        }
+
+        item {
+            Section("Live data") {
                 SliderRow(
                     "Calm wind below", "${s.calmKt} kt", s.calmKt.toFloat(), 1f..8f, 6, { v -> vm.update { it.copy(calmKt = v.roundToInt()) } },
                     "Below this the wind does not decide the runway, so the app says it is unsure instead of guessing.",
                 )
-                ToggleRow("Refresh live traffic automatically", "Only while Now, Map or Live is open", s.autoRefresh) { v -> vm.update { it.copy(autoRefresh = v) } }
+                RowDivider()
+                ToggleRow("Refresh aircraft automatically", "Only while Now or Map is open", s.autoRefresh) { v -> vm.update { it.copy(autoRefresh = v) } }
                 Text("Refresh every", style = MaterialTheme.typography.bodyLarge)
                 ChipRow(listOf(10, 15, 30, 60), s.pollSec, { "$it s" }, { v -> vm.update { it.copy(pollSec = v) } })
             }
         }
 
         item {
-            Group("Map") {
-                Text("Style", style = MaterialTheme.typography.bodyLarge)
-                Segmented(MapStyle.entries, s.mapStyle, { it.label }, { m -> vm.update { it.copy(mapStyle = m) } })
+            Section("Map") {
+                ChoiceRow("Style", MapStyle.entries, s.mapStyle, { it.label }, { m -> vm.update { it.copy(mapStyle = m) } })
+                RowDivider()
                 ToggleRow("Flight paths", "Approach and climb-out lines for the runway in use", s.showCorridors) { v -> vm.update { it.copy(showCorridors = v) } }
                 ToggleRow("Sun ray", "Direction of the sun at the planned time", s.showSunRay) { v -> vm.update { it.copy(showSunRay = v) } }
                 ToggleRow("Live aircraft", null, s.showTraffic) { v -> vm.update { it.copy(showTraffic = v) } }
@@ -185,12 +217,10 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
         }
 
         item {
-            Group("App") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = onWelcome) { Text("Show welcome again") }
-                    FilledTonalButton(onClick = onAbout) { Text("About") }
-                }
-                OutlinedButton(onClick = { confirmReset = true }) { Text("Reset all settings") }
+            Section("App") {
+                FilledTonalButton(onClick = onWelcome, Modifier.fillMaxWidth()) { Text("Show welcome again") }
+                FilledTonalButton(onClick = onAbout, Modifier.fillMaxWidth()) { Text("About") }
+                OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth()) { Text("Reset all settings") }
             }
         }
     }

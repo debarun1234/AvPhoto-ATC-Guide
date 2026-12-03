@@ -37,7 +37,7 @@ private val sources = listOf(
     Source("adsb.lol", "Live aircraft positions (ADS-B)", "ODbL, community receivers"),
     Source("NOAA Aviation Weather Center", "Airport weather report (METAR) for VOBL", "US government data"),
     Source("Open-Meteo", "Wind and cloud forecast", "CC BY 4.0"),
-    Source("CARTO", "Light and dark map tiles", "© CARTO, with OpenStreetMap data"),
+    Source("OpenStreetMap tiles", "Map background, recoloured on the device for dark mode", "ODbL, © OpenStreetMap contributors"),
     Source("osmdroid", "Map engine", "Apache 2.0"),
     Source("AndroidX, Jetpack Compose, Material 3", "App framework and interface", "Apache 2.0"),
 )
