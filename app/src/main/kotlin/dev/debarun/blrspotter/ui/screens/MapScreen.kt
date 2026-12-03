@@ -179,7 +179,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
     val trail by vm.trail.collectAsStateWithLifecycle()
     var cardOpen by rememberSaveable { mutableStateOf(true) }
     SideEffect { aircraftOverlay.onTap = { ac -> vm.select(ac?.hex); if (ac != null) selected = null } }
-    val myLoc = remember { MyLocationNewOverlay(GpsMyLocationProvider(ctx), map) }
+    val myLoc = remember { MyLocationNewOverlay(GpsMyLocationProvider(ctx).apply { setLocationUpdateMinTime(3_000L); setLocationUpdateMinDistance(5f) }, map) }
 
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->

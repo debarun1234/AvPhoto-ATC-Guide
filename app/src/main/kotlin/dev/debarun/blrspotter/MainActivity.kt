@@ -47,6 +47,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { !vm.ready }
         enableEdgeToEdge()
         setContent { AppRoot(vm) }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { vm.keepFresh() } }
     }
 }
 

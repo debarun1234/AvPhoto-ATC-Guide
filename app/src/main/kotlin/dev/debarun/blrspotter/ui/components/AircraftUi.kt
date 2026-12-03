@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.debarun.blrspotter.AircraftDetails
 import dev.debarun.blrspotter.RouteStatus
 import dev.debarun.blrspotter.SpotterViewModel
@@ -192,9 +193,15 @@ private fun TrailLegend(full: Boolean) {
 /** One-line status of the live feed. Ticks every second on its own so the map is not redrawn for it. */
 @Composable
 fun WorldStatus(world: dev.debarun.blrspotter.WorldState, modifier: Modifier = Modifier) {
-    val nowMs by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
-        while (true) { kotlinx.coroutines.delay(1000); value = System.currentTimeMillis() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val tick = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(owner) {
+        // only while the app is on screen: a plain delay loop would keep waking the phone in the background
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) { tick.longValue = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+        }
     }
+    val nowMs = tick.longValue
     val at = world.at
     val ago = at?.let { ((nowMs - it.toEpochMilli()) / 1000).coerceAtLeast(0) }
     val text = when {

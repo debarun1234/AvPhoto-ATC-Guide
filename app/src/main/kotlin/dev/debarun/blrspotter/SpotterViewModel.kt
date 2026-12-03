@@ -241,9 +241,31 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         reloadRoads()
-        viewModelScope.launch { while (true) { delay(30_000); _now.value = Instant.now() } }
-        viewModelScope.launch { while (true) { refreshMetar(); delay(10 * 60_000L) } }
-        viewModelScope.launch { while (true) { refreshForecast(); delay(60 * 60_000L) } }
+    }
+
+    /**
+     * The clock and the weather refreshes. MainActivity runs this inside repeatOnLifecycle(STARTED), so it stops as soon
+     * as the app leaves the screen and nothing wakes the phone or its radio in the background. Back on screen it
+     * refreshes at once if the data has gone stale.
+     */
+    suspend fun keepFresh() {
+        var metarTry = 0L
+        var forecastTry = 0L
+        while (true) {
+            _now.value = Instant.now()
+            val t = System.currentTimeMillis()
+            if (stale(_metar.value.at, METAR_EVERY_MS) && t - metarTry >= RETRY_MS) { metarTry = t; refreshMetar() }
+            if (stale(_forecast.value.at, FORECAST_EVERY_MS) && t - forecastTry >= RETRY_MS) { forecastTry = t; refreshForecast() }
+            delay(30_000)
+        }
+    }
+
+    private fun stale(at: Instant?, maxAgeMs: Long) = at == null || System.currentTimeMillis() - at.toEpochMilli() >= maxAgeMs
+
+    private companion object {
+        const val METAR_EVERY_MS = 10 * 60_000L
+        const val FORECAST_EVERY_MS = 60 * 60_000L
+        const val RETRY_MS = 60_000L
     }
 
     private class Inputs(
