@@ -32,6 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.debarun.blrspotter.ui.components.AppIcons
+import dev.debarun.blrspotter.ui.components.FoldCard
+import dev.debarun.blrspotter.ui.components.GuideRow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.debarun.blrspotter.SpotterViewModel
 import dev.debarun.blrspotter.data.AltUnit
@@ -49,16 +53,10 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** A titled block: a small label above one rounded surface that holds the rows. */
+/** A folded group of settings: an icon, the title and a one-line summary of what is currently set. */
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title.uppercase(), Modifier.padding(horizontal = 10.dp),
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-        )
-        SpotterCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp), content = content)
-    }
+private fun Section(title: String, icon: ImageVector, summary: String, content: @Composable ColumnScope.() -> Unit) {
+    FoldCard(icon, title, summary = summary, content = content)
 }
 
 @Composable
@@ -115,13 +113,24 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Appearance") {
+            FoldCard(AppIcons.Book, "How to use", summary = "A quick tour of the app") {
+                GuideRow(AppIcons.NavNow.line, "Now", "Today's golden hours, the runway in use and the best place to stand. The star opens your saved spots.")
+                GuideRow(AppIcons.NavPlan.line, "Plan", "Pick a day, the shot, the runway and your lens. Spots are ranked on light, angle and size in frame. Tap one for directions.")
+                GuideRow(AppIcons.NavMap.line, "Map", "Live aircraft, flight paths and the sun's direction. Use the three buttons to rescan, find yourself or return to the airport.")
+                GuideRow(AppIcons.Flight, "Aircraft", "Tap a plane for its route, then Follow it or Show trail. The trail is coloured by altitude; a dashed line is a part that was not tracked. Drag the grab bar to shrink the card.")
+                GuideRow(AppIcons.StarLine, "Saved spots", "Press Save on any spot. They are re-scored for the shot, light and time you set in Plan.")
+                GuideRow(AppIcons.Shield, "On site", "Check every spot when you arrive. The app cannot see walls, trees or fences. Stay on public land.")
+            }
+        }
+
+        item {
+            Section("Appearance", AppIcons.Palette, s.theme.label) {
                 ChoiceRow("Theme", ThemeMode.entries, s.theme, { it.label }, { t -> vm.update { it.copy(theme = t) } })
             }
         }
 
         item {
-            Section("Units and time") {
+            Section("Units and time", AppIcons.Clock, "${if (s.clock24) "24-hour" else "12-hour"} · ${s.altUnit.label} · ${s.distUnit.label}") {
                 ToggleRow("24-hour clock", null, s.clock24) { v -> vm.update { it.copy(clock24 = v) } }
                 RowDivider()
                 ChoiceRow("Altitude", AltUnit.entries, s.altUnit, { it.label }, { u -> vm.update { it.copy(altUnit = u) } })
@@ -131,7 +140,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Light") {
+            Section("Light", AppIcons.SunLine, "Golden hour until the sun is ${s.goldenTop}° up") {
                 Text("Golden hour ends when the sun is", style = MaterialTheme.typography.bodyLarge)
                 ChipRow(listOf(4, 6, 8, 10), s.goldenTop, { "$it° up" }, { g -> vm.update { it.copy(goldenTop = g) } })
                 Hint("It starts at 4° below the horizon. 6° is the usual photographic convention.")
@@ -139,7 +148,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Spot finder") {
+            Section("Spot finder", AppIcons.Crosshair, "Within ${s.zoneM} m · keep out ${s.keepOutM} m") {
                 SliderRow(
                     "Stand within", "${s.zoneM} m of the runways", s.zoneM.toFloat(), 500f..5000f, 17,
                     { v ->
@@ -166,7 +175,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Road data") {
+            Section("Road data", AppIcons.Download, "${roads.have} of ${roads.total} map tiles stored") {
                 Text(
                     "${roads.have} of ${roads.total} map tiles stored",
                     style = MaterialTheme.typography.bodyLarge,
@@ -189,7 +198,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Live data") {
+            Section("Live data", AppIcons.Radar, if (s.autoRefresh) "Refresh every ${s.pollSec} s" else "Manual refresh") {
                 SliderRow(
                     "Calm wind below", "${s.calmKt} kt", s.calmKt.toFloat(), 1f..8f, 6, { v -> vm.update { it.copy(calmKt = v.roundToInt()) } },
                     "Below this the wind does not decide the runway, so the app says it is unsure instead of guessing.",
@@ -202,7 +211,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("Map") {
+            Section("Map", AppIcons.NavMap.line, "${s.mapStyle.label} style") {
                 ChoiceRow("Style", MapStyle.entries, s.mapStyle, { it.label }, { m -> vm.update { it.copy(mapStyle = m) } })
                 RowDivider()
                 ToggleRow("Flight paths", "Approach and climb-out lines for the runway in use", s.showCorridors) { v -> vm.update { it.copy(showCorridors = v) } }
@@ -212,7 +221,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         }
 
         item {
-            Section("App") {
+            Section("App", AppIcons.Info, "Welcome, About and reset") {
                 FilledTonalButton(onClick = onWelcome, Modifier.fillMaxWidth()) { Text("Show welcome again") }
                 FilledTonalButton(onClick = onAbout, Modifier.fillMaxWidth()) { Text("About") }
                 OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth()) { Text("Reset all settings") }

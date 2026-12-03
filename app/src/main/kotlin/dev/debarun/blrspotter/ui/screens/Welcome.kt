@@ -1,13 +1,9 @@
 package dev.debarun.blrspotter.ui.screens
 
-import dev.debarun.blrspotter.ui.components.brandBrush
-import dev.debarun.blrspotter.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.Image
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +17,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,16 +35,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.debarun.blrspotter.R
 import dev.debarun.blrspotter.SpotterViewModel
-import dev.debarun.blrspotter.core.Flow
 import dev.debarun.blrspotter.core.Shot
-import dev.debarun.blrspotter.ui.components.AzArc
-import dev.debarun.blrspotter.ui.components.Note
-import dev.debarun.blrspotter.ui.components.SpotterCard
-import dev.debarun.blrspotter.ui.components.SunDial
+import dev.debarun.blrspotter.ui.components.AppIcons
+import dev.debarun.blrspotter.ui.components.FoldCard
+import dev.debarun.blrspotter.ui.components.IconBadge
+import dev.debarun.blrspotter.ui.components.brandBrush
 import kotlinx.coroutines.launch
 
 private const val PAGES = 4
@@ -56,6 +56,7 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val roads by vm.roads.collectAsStateWithLifecycle()
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -68,72 +69,73 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
             else Spacer(Modifier.height(48.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 when (page) {
                     0 -> {
-                        SunDial(
-                            flow = Flow.EAST, sunAz = 112.0, sunEl = 4.0,
-                            goldenMorning = AzArc(108.0, 114.0), goldenEvening = AzArc(247.0, 253.0), standBearing = 275.0,
-                            modifier = Modifier.fillMaxWidth(0.8f),
-                        )
-                        Spacer(Modifier.height(16.dp))
+                        IconBadge(AppIcons.SunLine, size = 104.dp)
                         Text("Shoot BLR in the best light", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(8.dp))
                         Text(
                             "Tell the app what you want to photograph. It works out which side of Bengaluru airport to stand on, and when.",
-                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
                         )
+                        Spacer(Modifier.height(6.dp))
+                        FoldCard(AppIcons.SunLine, "Light", summary = "Golden hour, worked out on your phone") {
+                            Text("The sun's position is calculated for any date and time. Golden hour is the low, warm light that photographs best.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        }
+                        FoldCard(AppIcons.Crosshair, "Places", summary = "Real public roads near the runways") {
+                            Text("Suggestions are public roads outside the airport boundary, ranked for the shot you pick.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        }
                     }
                     1 -> {
+                        IconBadge(AppIcons.Wind, size = 104.dp)
                         Text("Wind picks the runway", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(12.dp))
                         Text(
-                            "Both runways run east to west. Aircraft take off and land into the wind, so traffic flows east (RWY 09) or west (RWY 27). " +
-                                "That decides which end the aircraft come from, and which side of the sky the sun must be on.",
-                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "Aircraft take off and land into the wind, so traffic flows east on runway 09 or west on runway 27.",
+                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
                         )
-                        Spacer(Modifier.height(16.dp))
-                        SpotterCard {
-                            Text("East flow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("Aircraft head east, so a nose-on shot wants the morning sun behind you.", style = MaterialTheme.typography.bodyMedium)
-                            Text("West flow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("Aircraft head west, so a nose-on shot wants the evening sun behind you.", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(6.dp))
+                        FoldCard(AppIcons.Flight, "East flow · RWY 09", summary = "Morning sun behind you for nose-on shots") {
+                            Text("Aircraft head east, so a nose-on shot wants the morning sun behind you.", style = MaterialTheme.typography.bodyMedium, color = dim)
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "The app reads live traffic and the airport weather report to tell which one is running, and the forecast for later in the week.",
-                            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        FoldCard(AppIcons.Flight, "West flow · RWY 27", summary = "Evening sun behind you for nose-on shots") {
+                            Text("Aircraft head west, so a nose-on shot wants the evening sun behind you.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        }
+                        FoldCard(AppIcons.Radar, "How the app knows", summary = "Live traffic and the airport weather report") {
+                            Text("It reads live aircraft positions and the airport weather report to tell which runway is in use, and the forecast for later in the week.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        }
                     }
                     2 -> {
+                        IconBadge(AppIcons.Camera, size = 104.dp)
                         Text("Pick the shot", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Shot.entries.forEach {
-                                SpotterCard {
-                                    Text(it.label, style = MaterialTheme.typography.titleMedium)
-                                    Text(it.blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                        Text(
+                            "Each place is scored on light, angle and how big the aircraft is in your frame.",
+                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Shot.entries.forEach {
+                            FoldCard(AppIcons.NavPlan.line, it.label) {
+                                Text(it.blurb + ".", style = MaterialTheme.typography.bodyMedium, color = dim)
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "Each place is scored on light, angle and size in frame for your lens. Galaxy S25 Ultra lenses are built in.",
-                            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                     else -> {
+                        IconBadge(AppIcons.Pin, size = 104.dp)
                         Text("Set up", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        SpotterCard {
-                            Text("Road data", style = MaterialTheme.typography.titleMedium)
+                        Text("Two optional steps. You can do them later in Settings.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim)
+                        Spacer(Modifier.height(6.dp))
+                        FoldCard(
+                            AppIcons.Download, "Road data",
+                            summary = if (roads.busy) "Downloading ${roads.done} of ${roads.todo}" else if (roads.total > 0 && roads.have == roads.total) "Ready" else "About 10 to 20 MB",
+                        ) {
                             Text(
-                                "Downloads public roads around the airport from OpenStreetMap, so suggestions are real places you can stand. About 10 to 20 MB. It can take a few minutes because the public servers are busy.",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "Downloads public roads around the airport from OpenStreetMap, so suggestions are real places you can stand. It can take a few minutes because the public servers are busy.",
+                                style = MaterialTheme.typography.bodyMedium, color = dim,
                             )
                             if (roads.busy) {
                                 LinearProgressIndicator(progress = { if (roads.todo == 0) 0f else roads.done / roads.todo.toFloat() }, Modifier.fillMaxWidth())
-                                Text("Downloading ${roads.done} of ${roads.todo}", style = MaterialTheme.typography.bodySmall)
                             } else if (roads.total > 0 && roads.have == roads.total) {
                                 Text("Road data is ready.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                             } else {
@@ -141,14 +143,19 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
                             }
                             roads.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        SpotterCard {
-                            Text("Location (optional)", style = MaterialTheme.typography.titleMedium)
-                            Text("Shows where you are on the map. Nothing is sent anywhere.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FoldCard(AppIcons.Pin, "Location", summary = "Shows where you are on the map") {
+                            Text("Nothing is sent anywhere.", style = MaterialTheme.typography.bodyMedium, color = dim)
                             FilledTonalButton(onClick = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Allow location") }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Note("Photography near airports can be restricted. Stay on public land, follow airport security instructions, and never fly a drone near an airport.", warn = true)
+                        FoldCard(
+                            AppIcons.Shield, "Stay safe", summary = "Airport photography can be restricted",
+                            container = MaterialTheme.colorScheme.tertiaryContainer, accent = MaterialTheme.colorScheme.onTertiaryContainer,
+                        ) {
+                            Text(
+                                "Stay on public land, follow airport security instructions, and never fly a drone near an airport.",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
                     }
                 }
             }

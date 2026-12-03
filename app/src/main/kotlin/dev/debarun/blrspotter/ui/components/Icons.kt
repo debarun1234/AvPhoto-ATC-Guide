@@ -105,4 +105,29 @@ object AppIcons {
 
     val Flight: ImageVector by lazy { icon("Flight", FLIGHT_PATH) }
     val Sun: ImageVector by lazy { icon("Sun", SUN_PATH) }
+
+    // ---- line icons used by the cards and guide
+    val Chevron: ImageVector by lazy { lineIcon("Chevron", "M6,9l6,6 6,-6", 2f) }
+    val SunLine: ImageVector by lazy {
+        lineIcon("SunLine", "M12,8a4,4 0 1,0 0.01,0z M12,2.5v2 M12,19.5v2 M2.5,12h2 M19.5,12h2 M5.3,5.3l1.4,1.4 M17.3,17.3l1.4,1.4 M18.7,5.3l-1.4,1.4 M6.7,17.3l-1.4,1.4")
+    }
+    val Wind: ImageVector by lazy { lineIcon("Wind", "M3,8h10a3,3 0 1,0 -3,-3 M3,12h15a3,3 0 1,1 -3,3 M3,16h7") }
+    val Camera: ImageVector by lazy {
+        lineIcon("Camera", "M4,8a2,2 0 0,1 2,-2h2l1.5,-2h5L16,6h2a2,2 0 0,1 2,2v9a2,2 0 0,1 -2,2H6a2,2 0 0,1 -2,-2z M12,9.5a3.5,3.5 0 1,0 0.01,0z")
+    }
+    val Shield: ImageVector by lazy { lineIcon("Shield", "M12,3l7,3v5c0,4.5 -3,8 -7,10 -4,-2 -7,-5.5 -7,-10V6z M12,8v4 M12,15h0.01") }
+    val Download: ImageVector by lazy { lineIcon("Download", "M12,4v11 M7.5,11l4.5,4.5 4.5,-4.5 M5,20h14") }
+    val Pin: ImageVector by lazy {
+        lineIcon("Pin", "M12,21s-6.5,-5.6 -6.5,-11a6.5,6.5 0 0,1 13,0c0,5.4 -6.5,11 -6.5,11z M12,7.8a2.2,2.2 0 1,0 0.01,0z")
+    }
+    val Info: ImageVector by lazy { lineIcon("Info", "M12,3a9,9 0 1,0 0.01,0z M12,11v5 M12,7.8h0.01") }
+    val Book: ImageVector by lazy {
+        lineIcon("Book", "M12,6.5C10.5,5.2 8.5,4.5 5,4.5v13c3.5,0 5.5,0.7 7,2 1.5,-1.3 3.5,-2 7,-2v-13c-3.5,0 -5.5,0.7 -7,2z M12,6.5v13")
+    }
+    val Person: ImageVector by lazy { lineIcon("Person", "M12,11a4,4 0 1,0 0.01,0z M4.5,20c0.8,-3.6 3.8,-5.5 7.5,-5.5s6.7,1.9 7.5,5.5") }
+    val Layers: ImageVector by lazy { lineIcon("Layers", "M12,3l9,5 -9,5 -9,-5z M3,12.5l9,5 9,-5 M3,16.5l9,5 9,-5") }
+    val Palette: ImageVector by lazy {
+        lineIcon("Palette", "M12,3a9,9 0 1,0 0,18c1.2,0 1.8,-0.9 1.5,-2 -0.4,-1.4 0.5,-2.5 2,-2.5h2A3.5,3.5 0 0,0 21,12.5C21,7.3 17,3 12,3z M7.5,11h0.01 M10,7.5h0.01 M14.5,7.5h0.01")
+    }
+    val Clock: ImageVector by lazy { lineIcon("Clock", "M12,3a9,9 0 1,0 0.01,0z M12,7v5l3,2") }
 }
