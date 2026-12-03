@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import dev.debarun.blrspotter.ui.components.TrailOverlay
 import android.Manifest
 import android.content.pm.PackageManager
@@ -176,6 +177,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
     val aircraftOverlay = remember(map) { AircraftOverlay(map) }
     val trailOverlay = remember(map) { TrailOverlay(map) }
     val trail by vm.trail.collectAsStateWithLifecycle()
+    var cardOpen by rememberSaveable { mutableStateOf(true) }
     SideEffect { aircraftOverlay.onTap = { ac -> vm.select(ac?.hex); if (ac != null) selected = null } }
     val myLoc = remember { MyLocationNewOverlay(GpsMyLocationProvider(ctx), map) }
 
@@ -360,7 +362,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
         }
 
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) (if (trail.on && trail.points.isNotEmpty()) 350.dp else 290.dp) else if (selected != null) 190.dp else 12.dp)),
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pad.calculateBottomPadding() + (if (selectedAc != null) (if (cardOpen) (if (trail.on && trail.points.isNotEmpty()) 350.dp else 300.dp) else (if (trail.on && trail.points.isNotEmpty()) 200.dp else 170.dp)) else if (selected != null) 190.dp else 12.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MapControls(
@@ -373,7 +375,7 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
 
         selectedAc?.let { ac ->
             AircraftCard(
-                ac, details?.takeIf { it.hex == ac.hex }, following, trail, onTrail = { vm.toggleTrail() },
+                ac, details?.takeIf { it.hex == ac.hex }, following, trail, onTrail = { vm.toggleTrail() }, expanded = cardOpen, onExpandedChange = { cardOpen = it },
                 onFollow = { vm.toggleFollow() }, onClose = { vm.select(null) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = pad.calculateBottomPadding() + 12.dp),
             )

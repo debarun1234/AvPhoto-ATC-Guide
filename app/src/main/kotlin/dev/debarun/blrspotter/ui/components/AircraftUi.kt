@@ -1,5 +1,10 @@
 package dev.debarun.blrspotter.ui.components
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -110,9 +115,11 @@ fun AircraftSearchBar(vm: SpotterViewModel, modifier: Modifier = Modifier, onPic
 fun AircraftCard(
     ac: Aircraft, details: AircraftDetails?, following: Boolean,
     trail: dev.debarun.blrspotter.TrailState, onTrail: () -> Unit,
+    expanded: Boolean, onExpandedChange: (Boolean) -> Unit,
     onFollow: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    SpotterCard(modifier, container = MaterialTheme.colorScheme.surfaceContainerHigh, opacity = 0.95f) {
+    SpotterCard(modifier.animateContentSize(), container = MaterialTheme.colorScheme.surfaceContainerHigh, opacity = 0.95f, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
+        SizeHandle(expanded, onExpandedChange)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(ac.callsign ?: ac.reg ?: ac.hex.uppercase(), style = MaterialTheme.typography.titleLarge)
@@ -120,7 +127,7 @@ fun AircraftCard(
                 val knownType = if (info?.typeName != null) listOfNotNull(info.manufacturer, info.typeName).joinToString(" ") else null
                 val typeLine = listOfNotNull(knownType ?: ac.desc ?: ac.type ?: info?.icaoType, info?.registration ?: ac.reg).joinToString(" · ")
                 if (typeLine.isNotEmpty()) Text(typeLine, style = MaterialTheme.typography.bodyMedium)
-                (details?.route?.airline ?: details?.info?.owner)?.let {
+                if (expanded) (details?.route?.airline ?: details?.info?.owner)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -129,11 +136,11 @@ fun AircraftCard(
         val route = details?.route
         if (route != null && (route.origin != null || route.destination != null)) {
             Text("${route.origin?.code ?: "?"}  →  ${route.destination?.code ?: "?"}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Text(
+            if (expanded) Text(
                 listOfNotNull(route.origin?.city ?: route.origin?.name, route.destination?.city ?: route.destination?.name).joinToString(" to "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else {
+        } else if (expanded) {
             val msg = when {
                 details == null || details.loading -> "Looking up route…"
                 details.routeStatus == RouteStatus.UNAVAILABLE -> "Route service not reachable. Tap ⟳ on the map to retry."
@@ -142,13 +149,13 @@ fun AircraftCard(
             }
             Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (expanded) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(altText(ac))
             ac.gsKt?.let { Pill("%d kt".format(it.toInt())) }
             vsText(ac)?.let { Pill(it) }
             ac.track?.let { Pill("%03d°".format(it.toInt())) }
         }
-        if (route != null) Text(
+        if (expanded && route != null) Text(
             if (route.inferred) "Schedule lists this pair the other way round. Direction taken from the aircraft's heading."
             else "Route comes from the airline schedule and may not match today's flight.",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,13 +166,13 @@ fun AircraftCard(
             if (trail.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
         trail.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (trail.on && trail.points.isNotEmpty()) TrailLegend()
+        if (trail.on && trail.points.isNotEmpty()) TrailLegend(expanded)
     }
 }
 
 /** Colour key for the trail: altitude from the ground up. */
 @Composable
-private fun TrailLegend() {
+private fun TrailLegend(full: Boolean) {
     val colors = dev.debarun.blrspotter.core.Trail.stops.map { androidx.compose.ui.graphics.Color(it.second) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         androidx.compose.foundation.layout.Box(
@@ -173,12 +180,12 @@ private fun TrailLegend() {
                 .clip(RoundedCornerShape(50))
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(colors)),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (full) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("ground", "10,000 ft", "25,000 ft", "40,000 ft").forEach {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("Trail from the start of this flight. Colour shows altitude.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (full) Text("Trail from the start of this flight. Colour shows altitude.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -202,5 +209,25 @@ fun WorldStatus(world: dev.debarun.blrspotter.WorldState, modifier: Modifier = M
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
     ) {
         Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The grab bar on top of the card. Drag it down to shrink the card, up to open it fully, or just tap it. */
+@Composable
+private fun SizeHandle(expanded: Boolean, onChange: (Boolean) -> Unit) {
+    var drag by remember { mutableStateOf(0f) }
+    Box(
+        Modifier.fillMaxWidth().height(28.dp)
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onChange(!expanded) }
+            .pointerInput(expanded) {
+                detectVerticalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = { if (drag > 30f) onChange(false) else if (drag < -30f) onChange(true) },
+                    onVerticalDrag = { _, dy -> drag += dy },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
     }
 }
