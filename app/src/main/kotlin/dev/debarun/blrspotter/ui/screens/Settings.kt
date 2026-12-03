@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.debarun.blrspotter.ui.components.AppIcons
+import dev.debarun.blrspotter.ui.components.FaqRow
 import dev.debarun.blrspotter.ui.components.FoldCard
 import dev.debarun.blrspotter.ui.components.GuideRow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -120,6 +121,39 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
                 GuideRow(AppIcons.Flight, "Aircraft", "Tap a plane for its route, then Follow it or Show trail. The trail is coloured by altitude; a dashed line is a part that was not tracked. Drag the grab bar to shrink the card.")
                 GuideRow(AppIcons.StarLine, "Saved spots", "Press Save on any spot. They are re-scored for the shot, light and time you set in Plan.")
                 GuideRow(AppIcons.Shield, "On site", "Check every spot when you arrive. The app cannot see walls, trees or fences. Stay on public land.")
+            }
+        }
+
+        item {
+            FoldCard(AppIcons.Info, "FAQ", summary = "Why the app behaves the way it does") {
+                FaqRow(
+                    "Why does a trail start partway along the route?",
+                    "Trails come from the free OpenSky Network, whose coverage over India is partial. A trail begins where its first position was received. The dashed line joins that point to the scheduled origin and is the part that was not tracked.",
+                )
+                FaqRow(
+                    "Why does a trail start about 20 km from the airport?",
+                    "A quick turnaround can make the track service join the previous flight onto this one. The app shows only the current flight: from the last take-off, or from where the aircraft was last low and within 20 km of its scheduled origin.",
+                )
+                FaqRow(
+                    "Can the route be wrong?",
+                    "Yes. A route is the scheduled route for that callsign and is shown only when it fits where the aircraft is and which way it is heading. Diversions, swapped aircraft and reused callsigns can still make it differ from the real flight.",
+                )
+                FaqRow(
+                    "Why do I see no type or registration when zoomed out?",
+                    "The wide view uses a feed with a small daily allowance and refreshes less often. Zoom in and the app switches to the detailed feeds.",
+                )
+                FaqRow(
+                    "Why do aircraft sometimes disappear or show 0?",
+                    "The live feeds are run by volunteers and now and then return nothing. The app tries the other source and keeps an aircraft for up to a minute if one response misses it. Tap refresh if it persists.",
+                )
+                FaqRow(
+                    "Why is a plane a little off its real position?",
+                    "Positions come from community receivers and are a few seconds old. Between updates the app moves each aircraft along its heading and speed.",
+                )
+                FaqRow(
+                    "Does the app drain the battery?",
+                    "Not in the background. Refreshing and location stop when you leave the app. While it is open, live aircraft are the main cost, and the refresh interval is in Settings.",
+                )
             }
         }
 

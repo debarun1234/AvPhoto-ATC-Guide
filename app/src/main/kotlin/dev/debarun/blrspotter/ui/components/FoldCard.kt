@@ -101,3 +101,12 @@ fun GuideRow(icon: ImageVector, title: String, text: String) {
         }
     }
 }
+
+/** A question and its answer, for the FAQ. */
+@Composable
+fun FaqRow(question: String, answer: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(question, style = MaterialTheme.typography.titleSmall)
+        Text(answer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
