@@ -36,6 +36,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -84,15 +86,12 @@ private val tabs = listOf(
     Tab("settings", "Settings", AppIcons.NavSettings),
 )
 
-/** Screens that open on top of the tabs. Going back from one slides it off to the right like a card. */
-private val cardRoutes = setOf("saved", "about", "welcome")
+/** Set while a bottom-bar tap is navigating, so only a real back (button or gesture) slides the page away. */
+private class TabSwitch { var active = false }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.cardOut(): ExitTransition =
-    if (initialState.destination.route in cardRoutes) slideOutHorizontally(tween<IntOffset>(260, easing = FastOutSlowInEasing)) { it } else ExitTransition.None
-
-/** A card carries its own opaque backdrop, or the page underneath shows through while it slides. */
-@Composable
-private fun CardScreen(content: @Composable () -> Unit) = GlassScreen(content)
+/** Going back slides the page off to the right like a card. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.cardOut(sw: TabSwitch): ExitTransition =
+    if (sw.active) ExitTransition.None else slideOutHorizontally(tween<IntOffset>(260, easing = FastOutSlowInEasing)) { it }
 
 @Composable
 private fun AppRoot(vm: SpotterViewModel) {
@@ -113,10 +112,15 @@ private fun AppRoot(vm: SpotterViewModel) {
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route
         val showBar = tabs.any { it.route == route }
-        fun go(r: String) = nav.navigate(r) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+        val sw = remember { TabSwitch() }
+        LaunchedEffect(route) { sw.active = false }
+        fun go(r: String) {
+            sw.active = true
+            nav.navigate(r) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
         Box(Modifier.fillMaxSize()) {
         GlassBackdrop()
@@ -153,21 +157,21 @@ private fun AppRoot(vm: SpotterViewModel) {
                     enterTransition = { EnterTransition.None },
                     exitTransition = { ExitTransition.None },
                     popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { cardOut() },
+                    popExitTransition = { cardOut(sw) },
                     predictivePopEnterTransition = { EnterTransition.None },
-                    predictivePopExitTransition = { cardOut() },
+                    predictivePopExitTransition = { cardOut(sw) },
                 ) {
                     composable("welcome") {
-                        CardScreen { WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
+                        GlassScreen { WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
                     }
-                    composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSaved = { nav.navigate("saved") { launchSingleTop = true } }) }
-                    composable("map") { MapScreen(vm, pad) }
-                    composable("plan") { PlanScreen(vm, pad, goMap = { go("map") }) }
-                    composable("saved") { CardScreen { SavedScreen(vm, pad, goMap = { go("map") }, onBack = { nav.popBackStack() }) } }
+                    composable("home") { GlassScreen { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSaved = { nav.navigate("saved") { launchSingleTop = true } }) } }
+                    composable("map") { GlassScreen { MapScreen(vm, pad) } }
+                    composable("plan") { GlassScreen { PlanScreen(vm, pad, goMap = { go("map") }) } }
+                    composable("saved") { GlassScreen { SavedScreen(vm, pad, goMap = { go("map") }, onBack = { nav.popBackStack() }) } }
                     composable("settings") {
-                        SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") })
+                        GlassScreen { SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") }) }
                     }
-                    composable("about") { CardScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
+                    composable("about") { GlassScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
                 }
                 // Solid status bar, so scrolling content never runs under the clock and icons.
                 Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(MaterialTheme.colorScheme.background))
