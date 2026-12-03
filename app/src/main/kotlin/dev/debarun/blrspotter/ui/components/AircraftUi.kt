@@ -185,7 +185,7 @@ private fun TrailLegend(full: Boolean) {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (full) Text("Trail from the start of this flight. Colour shows altitude.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (full) Text("Tracked path, coloured by altitude. Starts where the aircraft was first picked up; a dashed line is the part that was not tracked.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

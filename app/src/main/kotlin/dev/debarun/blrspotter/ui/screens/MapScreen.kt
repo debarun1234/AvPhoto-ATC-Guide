@@ -338,6 +338,9 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                     val now = world.aircraft.firstOrNull { it.hex == selectedHex }
                     trail.points + listOfNotNull(now?.pos?.let { dev.debarun.blrspotter.core.TrailPoint(it, now.altFt?.toDouble(), now.onGround) })
                 } else emptyList()
+                val dep = details?.takeIf { it.hex == selectedHex }?.route?.origin
+                trailOverlay.origin = dep?.pos
+                trailOverlay.originCode = dep?.code
                 aircraftOverlay.aircraft = world.aircraft
                 aircraftOverlay.fetchedAtMs = world.at?.toEpochMilli() ?: 0L
                 aircraftOverlay.selectedHex = selectedHex
