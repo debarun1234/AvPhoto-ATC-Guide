@@ -27,7 +27,6 @@ data class Settings(
     val onboarded: Boolean = false,
     // appearance
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = false,
     val clock24: Boolean = false,
     val altUnit: AltUnit = AltUnit.FEET,
     val distUnit: DistUnit = DistUnit.METRIC,
@@ -67,7 +66,6 @@ class SettingsRepo(private val ctx: Context) {
     private object K {
         val onboarded = booleanPreferencesKey("onboarded")
         val theme = stringPreferencesKey("theme")
-        val dynamic = booleanPreferencesKey("dynamic")
         val clock24 = booleanPreferencesKey("clock24")
         val alt = stringPreferencesKey("alt")
         val dist = stringPreferencesKey("dist")
@@ -98,7 +96,6 @@ class SettingsRepo(private val ctx: Context) {
             loaded = true,
             onboarded = p[K.onboarded] ?: d.onboarded,
             theme = p[K.theme].toEnum(d.theme),
-            dynamicColor = p[K.dynamic] ?: d.dynamicColor,
             clock24 = p[K.clock24] ?: d.clock24,
             altUnit = p[K.alt].toEnum(d.altUnit),
             distUnit = p[K.dist].toEnum(d.distUnit),
@@ -128,7 +125,6 @@ class SettingsRepo(private val ctx: Context) {
         ctx.store.edit { p ->
             p[K.onboarded] = s.onboarded
             p[K.theme] = s.theme.name
-            p[K.dynamic] = s.dynamicColor
             p[K.clock24] = s.clock24
             p[K.alt] = s.altUnit.name
             p[K.dist] = s.distUnit.name

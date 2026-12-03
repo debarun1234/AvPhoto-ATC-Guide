@@ -118,7 +118,6 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
             Section("Appearance") {
                 ChoiceRow("Theme", ThemeMode.entries, s.theme, { it.label }, { t -> vm.update { it.copy(theme = t) } })
                 RowDivider()
-                ToggleRow("Match wallpaper colours", "Material You palette, Android 12 and later", s.dynamicColor) { v -> vm.update { it.copy(dynamicColor = v) } }
             }
         }
 

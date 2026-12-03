@@ -3,7 +3,9 @@ package dev.debarun.blrspotter.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -45,7 +47,7 @@ fun GlassBackdrop(modifier: Modifier = Modifier) {
 fun GlassScreen(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         GlassBackdrop()
-        content()
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { content() }
     }
 }
 

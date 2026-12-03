@@ -97,7 +97,7 @@ private fun CardScreen(content: @Composable () -> Unit) = GlassScreen(content)
 @Composable
 private fun AppRoot(vm: SpotterViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
-    SpotterTheme(s.theme, s.dynamicColor) {
+    SpotterTheme(s.theme) {
         val dark = isDark(s.theme)
         val act = LocalContext.current as ComponentActivity
         DisposableEffect(dark) {
@@ -122,9 +122,10 @@ private fun AppRoot(vm: SpotterViewModel) {
         GlassBackdrop()
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
                 if (showBar) NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
                     modifier = Modifier.drawBehind {
                         drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
                     },
