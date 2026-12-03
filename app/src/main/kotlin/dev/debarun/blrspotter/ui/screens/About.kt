@@ -52,7 +52,7 @@ private val sources = listOf(
 )
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) {
     val ctx = LocalContext.current
     val version = remember(ctx) {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "dev"
@@ -152,11 +152,10 @@ fun AboutScreen(onBack: () -> Unit) {
             }
         }
         item {
-            Text(
-                "Unofficial and personal. Not for navigation or flight operations, and not affiliated with Bangalore International Airport Limited, AAI or any airline. The airport name and mark belong to BIAL and are used only to identify the airport.",
-                style = MaterialTheme.typography.labelSmall, color = dim, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LegalLink(AppIcons.Shield, "Privacy policy", "What the app does with your information", onPrivacy)
+                LegalLink(AppIcons.Book, "Terms of use", "Unofficial, personal, not for navigation", onTerms)
+            }
         }
     }
 }

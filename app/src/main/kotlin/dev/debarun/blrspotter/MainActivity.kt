@@ -59,8 +59,10 @@ import dev.debarun.blrspotter.ui.screens.AboutScreen
 import dev.debarun.blrspotter.ui.screens.HomeScreen
 import dev.debarun.blrspotter.ui.screens.MapScreen
 import dev.debarun.blrspotter.ui.screens.PlanScreen
+import dev.debarun.blrspotter.ui.screens.PrivacyScreen
 import dev.debarun.blrspotter.ui.screens.SavedScreen
 import dev.debarun.blrspotter.ui.screens.SettingsScreen
+import dev.debarun.blrspotter.ui.screens.TermsScreen
 import dev.debarun.blrspotter.ui.screens.WelcomeScreen
 import dev.debarun.blrspotter.ui.theme.SpotterTheme
 import dev.debarun.blrspotter.ui.theme.isDark
@@ -171,7 +173,9 @@ private fun AppRoot(vm: SpotterViewModel) {
                     composable("settings") {
                         GlassScreen { SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") }) }
                     }
-                    composable("about") { GlassScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
+                    composable("about") { GlassScreen { AboutScreen(onBack = { nav.popBackStack() }, onPrivacy = { nav.navigate("privacy") }, onTerms = { nav.navigate("terms") }) } }
+                    composable("privacy") { GlassScreen { PrivacyScreen(onBack = { nav.popBackStack() }) } }
+                    composable("terms") { GlassScreen { TermsScreen(onBack = { nav.popBackStack() }) } }
                 }
                 // Solid status bar, so scrolling content never runs under the clock and icons.
                 Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(MaterialTheme.colorScheme.background))
