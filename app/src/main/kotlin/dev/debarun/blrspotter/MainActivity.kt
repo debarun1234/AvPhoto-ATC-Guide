@@ -18,6 +18,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -132,26 +136,30 @@ private fun AppRoot(vm: SpotterViewModel) {
             },
         ) { inner ->
             val pad = if (showBar) PaddingValues(bottom = inner.calculateBottomPadding()) else PaddingValues()
-            NavHost(
-                nav, startDestination = if (s.onboarded) "home" else "welcome", modifier = Modifier.fillMaxSize(),
-                enterTransition = { EnterTransition.None },
-                exitTransition = { ExitTransition.None },
-                popEnterTransition = { EnterTransition.None },
-                popExitTransition = { cardOut() },
-                predictivePopEnterTransition = { EnterTransition.None },
-                predictivePopExitTransition = { cardOut() },
-            ) {
-                composable("welcome") {
-                    CardScreen { WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
+            Box(Modifier.fillMaxSize()) {
+                NavHost(
+                    nav, startDestination = if (s.onboarded) "home" else "welcome", modifier = Modifier.fillMaxSize(),
+                    enterTransition = { EnterTransition.None },
+                    exitTransition = { ExitTransition.None },
+                    popEnterTransition = { EnterTransition.None },
+                    popExitTransition = { cardOut() },
+                    predictivePopEnterTransition = { EnterTransition.None },
+                    predictivePopExitTransition = { cardOut() },
+                ) {
+                    composable("welcome") {
+                        CardScreen { WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
+                    }
+                    composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSaved = { nav.navigate("saved") { launchSingleTop = true } }) }
+                    composable("map") { MapScreen(vm, pad) }
+                    composable("plan") { PlanScreen(vm, pad, goMap = { go("map") }) }
+                    composable("saved") { CardScreen { SavedScreen(vm, pad, goMap = { go("map") }, onBack = { nav.popBackStack() }) } }
+                    composable("settings") {
+                        SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") })
+                    }
+                    composable("about") { CardScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
                 }
-                composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSaved = { nav.navigate("saved") { launchSingleTop = true } }) }
-                composable("map") { MapScreen(vm, pad) }
-                composable("plan") { PlanScreen(vm, pad, goMap = { go("map") }) }
-                composable("saved") { CardScreen { SavedScreen(vm, pad, goMap = { go("map") }, onBack = { nav.popBackStack() }) } }
-                composable("settings") {
-                    SettingsScreen(vm, pad, onAbout = { nav.navigate("about") }, onWelcome = { nav.navigate("welcome") })
-                }
-                composable("about") { CardScreen { AboutScreen(onBack = { nav.popBackStack() }) } }
+                // Solid status bar, so scrolling content never runs under the clock and icons.
+                Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(MaterialTheme.colorScheme.background))
             }
         }
     }
