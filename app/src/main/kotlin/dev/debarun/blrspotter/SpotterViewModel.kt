@@ -281,15 +281,23 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshMetar() {
         if (_metar.value.busy) return
         viewModelScope.launch {
-            _metar.update { it.copy(busy = true) }
-            try {
-                val m = Weather.parseMetar(Net.get(Weather.METAR_URL)) ?: error("No report for VOBL")
-                _metar.value = Fetched(m, Instant.now())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _metar.update { it.copy(busy = false, error = e.message ?: "Could not load weather report") }
+            _metar.update { it.copy(busy = true, error = null) }
+            var last: Exception? = null
+            // one quiet retry: mobile links often drop the first request
+            for (attempt in 1..2) {
+                try {
+                    val m = Weather.parseMetar(Net.get(Weather.METAR_URL)) ?: error("No report for VOBL")
+                    _metar.value = Fetched(m, Instant.now())
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    last = e
+                    if (attempt == 1) delay(2_000)
+                }
             }
+            val msg = if (last is java.io.IOException) "Can't reach the weather service right now." else last?.message ?: "Could not load the weather report."
+            _metar.update { it.copy(busy = false, error = msg) }
         }
     }
 

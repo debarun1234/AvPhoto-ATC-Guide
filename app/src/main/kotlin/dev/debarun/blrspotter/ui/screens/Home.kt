@@ -1,5 +1,6 @@
 package dev.debarun.blrspotter.ui.screens
 
+import androidx.compose.material3.CircularProgressIndicator
 import dev.debarun.blrspotter.ui.components.brandBrush
 import dev.debarun.blrspotter.R
 import androidx.compose.ui.res.painterResource
@@ -277,9 +278,16 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
             val m = metar.value
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHead("Airport weather", "The latest official report from the airport.")
-                SpotterCard {
+                SpotterCard(Modifier.fillMaxWidth()) {
                     if (m == null) {
-                        Text(metar.error ?: "Loading…", style = MaterialTheme.typography.bodyMedium)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (metar.busy || metar.error == null) "Loading the latest report…" else metar.error!!,
+                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                            )
+                            if (metar.busy || metar.error == null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else TextButton(onClick = { vm.refreshMetar() }) { Text("Try again") }
+                        }
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Stat("Wind", (m.windDir?.let { "%03d°".format(it) } ?: "VRB") + " ${m.windKt} kt" + (m.gustKt?.let { " G$it" } ?: ""))
