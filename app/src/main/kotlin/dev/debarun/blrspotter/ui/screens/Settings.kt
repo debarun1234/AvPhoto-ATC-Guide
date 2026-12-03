@@ -117,7 +117,6 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
         item {
             Section("Appearance") {
                 ChoiceRow("Theme", ThemeMode.entries, s.theme, { it.label }, { t -> vm.update { it.copy(theme = t) } })
-                RowDivider()
             }
         }
 
