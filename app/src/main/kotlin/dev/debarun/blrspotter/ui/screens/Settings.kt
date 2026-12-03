@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.debarun.blrspotter.SpotterViewModel
-import dev.debarun.blrspotter.core.Lens
 import dev.debarun.blrspotter.data.AltUnit
 import dev.debarun.blrspotter.data.DistUnit
 import dev.debarun.blrspotter.data.MapStyle
@@ -112,13 +111,7 @@ fun SettingsScreen(vm: SpotterViewModel, onBack: () -> Unit, onAbout: () -> Unit
         }
 
         item {
-            Group("Camera") {
-                Text("Lens preset (Galaxy S25 Ultra)", style = MaterialTheme.typography.bodyLarge)
-                ChipRow(Lens.s25Ultra, Lens.s25Ultra.firstOrNull { abs(it.focalMm - s.lensMm) < 1.0 }, { it?.label ?: "" }, { l -> if (l != null) vm.update { it.copy(lensMm = l.focalMm.toFloat()) } })
-                SliderRow(
-                    "Focal length", "${s.lensMm.roundToInt()} mm", s.lensMm, 13f..600f, 0, { v -> vm.update { it.copy(lensMm = v.roundToInt().toFloat()) } },
-                    "35 mm equivalent. Use this for another camera or an add-on lens. 2x and 10x on the phone are in-sensor crops, so they are softer than 1x, 3x and 5x.",
-                )
+            Group("Light") {
                 Text("Golden hour ends when the sun is", style = MaterialTheme.typography.bodyLarge)
                 ChipRow(listOf(4, 6, 8, 10), s.goldenTop, { "$it° up" }, { g -> vm.update { it.copy(goldenTop = g) } })
                 Text("It starts at 4° below the horizon. 6° is the usual photographic convention.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

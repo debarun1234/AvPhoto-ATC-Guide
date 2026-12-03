@@ -11,10 +11,9 @@ Built for a Galaxy S25 Ultra but runs on any Android 8.0+ phone.
 - **Sun and golden hour** calculated on-device (NOAA/Meeus) for any date. Golden hour is -4° to a configurable elevation (default +6°). Blue hour is -8° to -4°.
 - **Runway flow** (east = RWY 09, west = RWY 27). Aircraft land and take off into the wind, so flow follows the wind, not a fixed 12-hour clock. Decision order: manual override, live ADS-B traffic, airport METAR, then default. Future times use the Open-Meteo wind forecast. When wind is calm the app says it is unsure instead of guessing.
 - **Spot finder**: public roads from OpenStreetMap (service and track roads excluded, airport boundary and a configurable keep-out from runways and taxiways applied), scored on light, viewing angle, size in frame for your lens and ease of access.
-- **Live**: aircraft from adsb.lol classified as arriving or departing per runway, with route when known.
 - **Map**: live moving aircraft for the area on screen (any part of the world), tap for type, registration, route, altitude and speed, search by callsign, registration or hex, and a refresh button that re-queries the feeds. Zoomed in (up to 250 nm across) it uses adsb.lol with full type, registration and vertical rate; zoomed out it loads the whole visible region from OpenSky, and tapping an aircraft fetches its full record.
 - **Map** (osmdroid): runways, flight paths, sun ray, ranked spots, saved spots, live aircraft.
-- Saved spots, turn-by-turn hand-off to your navigation app, welcome flow, settings (theme, units, lens, search zone, keep-out, polling, map layers), about screen.
+- Saved spots, turn-by-turn hand-off to your navigation app, welcome flow, settings (theme, units, search zone, keep-out, polling, map layers), about screen.
 
 ## Project layout
 

@@ -47,16 +47,16 @@ class SpotEngineTest {
         assertTrue(SpotEngine.lightScore(look, 92.0, LightPref.SIDE) < 0.05)
     }
 
-    @Test fun framingMathIsHonestAboutThePhone() {
-        // 5x (111 mm) covers ~187 m at 600 m; a 36 m A320 nose-on fills about 16-17 %
+    @Test fun framingMathMatchesAFullFrameCamera() {
+        // 200 mm on full frame (36 mm wide) covers 108 m at 600 m; an A320 nose-on fills about 30 %
         val cov = Lens.default.coverageM(600.0)
-        assertEquals(187.0, cov, 2.0)
+        assertEquals(108.0, cov, 1.0)
         val fill = SpotEngine.apparentExtent(AircraftDb.narrow, 0.0) / cov
-        assertTrue(fill in 0.14..0.20, "fill $fill")
+        assertTrue(fill in 0.25..0.35, "fill $fill")
         assertTrue(SpotEngine.sizeScore(0.02) == 0.0)
         assertTrue(SpotEngine.sizeScore(0.5) == 1.0)
         assertTrue(SpotEngine.sizeScore(1.5) == 0.0)
-        assertTrue(Lens.default.hfovDeg in 17.0..18.5, "hfov ${Lens.default.hfovDeg}")
+        assertTrue(Lens.default.hfovDeg in 9.8..10.8, "hfov ${Lens.default.hfovDeg}")
     }
 
     @Test fun rankingKeepsSpotsApart() {

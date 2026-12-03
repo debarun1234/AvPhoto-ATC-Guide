@@ -15,7 +15,7 @@ import dev.debarun.blrspotter.core.Shot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark"), BLACK("Black") }
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 enum class MapStyle(val label: String) { AUTO("Auto"), STANDARD("Standard"), LIGHT("Light"), DARK("Dark") }
 enum class FlowMode(val label: String) { AUTO("Auto"), EAST("East · 09"), WEST("West · 27") }
 enum class SlotMode(val label: String) { NEXT("Next golden"), MORNING("Morning"), EVENING("Evening"), CUSTOM("Custom") }
@@ -32,7 +32,7 @@ data class Settings(
     val altUnit: AltUnit = AltUnit.FEET,
     val distUnit: DistUnit = DistUnit.METRIC,
     // photography
-    val lensMm: Float = 111f,
+    val lensMm: Float = 200f,
     val goldenTop: Int = 6,
     val radiusKm: Int = 7,
     val keepOutM: Int = 300,

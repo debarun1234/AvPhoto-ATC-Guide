@@ -172,7 +172,7 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
                             Text(s.light.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         HorizontalDivider()
-                        SetupGroup("Camera and aircraft") {
+                        SetupGroup("Lens and aircraft") {
                             Label("Aircraft")
                             ChipRow(
                                 listOf(AircraftClass.NARROWBODY, AircraftClass.WIDEBODY, AircraftClass.REGIONAL), s.aircraftClass,
@@ -180,11 +180,11 @@ fun PlanScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit) {
                             )
                             Label("Lens")
                             ChipRow(
-                                Lens.s25Ultra, Lens.s25Ultra.firstOrNull { abs(it.focalMm - s.lensMm) < 1.0 },
+                                Lens.presets, Lens.presets.firstOrNull { abs(it.focalMm - s.lensMm) < 1.0 },
                                 { it?.label ?: "" }, { l -> if (l != null) vm.update { it.copy(lensMm = l.focalMm.toFloat()) } },
                             )
                             val lens = Lens("c", s.lensMm.toDouble())
-                            Text("${"%.0f".format(s.lensMm)} mm equivalent · %.0f° wide. Change the focal length in Settings.".format(lens.hfovDeg), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${"%.0f".format(s.lensMm)} mm full-frame equivalent · %.0f° wide. On APS-C multiply your lens by 1.5 (Canon 1.6).".format(lens.hfovDeg), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

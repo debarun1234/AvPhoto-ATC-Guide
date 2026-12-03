@@ -23,26 +23,26 @@ import dev.debarun.blrspotter.data.ThemeMode
 val Golden = Color(0xFFFFB547)
 val Sky = Color(0xFF8CC8FF)
 
-private fun dark(black: Boolean) = darkColorScheme(
+private fun dark() = darkColorScheme(
     primary = Golden, onPrimary = Color(0xFF3B2500),
     primaryContainer = Color(0xFF5A3A00), onPrimaryContainer = Color(0xFFFFDDB0),
     secondary = Sky, onSecondary = Color(0xFF00344F),
     secondaryContainer = Color(0xFF144B6F), onSecondaryContainer = Color(0xFFCDE8FF),
     tertiary = Color(0xFFFF9B7A), onTertiary = Color(0xFF4A1700),
     tertiaryContainer = Color(0xFF6A2B13), onTertiaryContainer = Color(0xFFFFDBCF),
-    background = if (black) Color.Black else Color(0xFF0A0F1A),
+    background = Color(0xFF0A0F1A),
     onBackground = Color(0xFFE6EAF2),
-    surface = if (black) Color.Black else Color(0xFF0A0F1A),
+    surface = Color(0xFF0A0F1A),
     onSurface = Color(0xFFE6EAF2),
     surfaceVariant = Color(0xFF1F2C44), onSurfaceVariant = Color(0xFFA3AEC4),
-    surfaceDim = if (black) Color.Black else Color(0xFF070B14),
+    surfaceDim = Color(0xFF070B14),
     surfaceBright = Color(0xFF222F48),
-    surfaceContainerLowest = if (black) Color.Black else Color(0xFF070B14),
-    surfaceContainerLow = if (black) Color(0xFF080B11) else Color(0xFF0F1623),
-    surfaceContainer = if (black) Color(0xFF0D121B) else Color(0xFF131C2C),
-    surfaceContainerHigh = if (black) Color(0xFF131A26) else Color(0xFF192438),
-    surfaceContainerHighest = if (black) Color(0xFF1A2231) else Color(0xFF1F2C44),
-    outline = Color(0xFF5F6E8A), outlineVariant = if (black) Color(0xFF1E2636) else Color(0xFF27324A),
+    surfaceContainerLowest = Color(0xFF070B14),
+    surfaceContainerLow = Color(0xFF0F1623),
+    surfaceContainer = Color(0xFF131C2C),
+    surfaceContainerHigh = Color(0xFF192438),
+    surfaceContainerHighest = Color(0xFF1F2C44),
+    outline = Color(0xFF5F6E8A), outlineVariant = Color(0xFF27324A),
 )
 
 private val light = lightColorScheme(
@@ -88,7 +88,7 @@ private val shapes = Shapes(
 fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
     ThemeMode.LIGHT -> false
-    ThemeMode.DARK, ThemeMode.BLACK -> true
+    ThemeMode.DARK -> true
 }
 
 @Composable
@@ -98,7 +98,7 @@ fun SpotterTheme(mode: ThemeMode, dynamic: Boolean, content: @Composable () -> U
     val scheme: ColorScheme = when {
         dynamic && Build.VERSION.SDK_INT >= 31 ->
             if (darkTheme) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        darkTheme -> dark(mode == ThemeMode.BLACK)
+        darkTheme -> dark()
         else -> light
     }
     MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)

@@ -37,7 +37,6 @@ import androidx.navigation.compose.rememberNavController
 import dev.debarun.blrspotter.ui.components.AppIcons
 import dev.debarun.blrspotter.ui.screens.AboutScreen
 import dev.debarun.blrspotter.ui.screens.HomeScreen
-import dev.debarun.blrspotter.ui.screens.LiveScreen
 import dev.debarun.blrspotter.ui.screens.MapScreen
 import dev.debarun.blrspotter.ui.screens.PlanScreen
 import dev.debarun.blrspotter.ui.screens.SavedScreen
@@ -64,7 +63,6 @@ private val tabs = listOf(
     Tab("home", "Now", AppIcons.Sun),
     Tab("map", "Map", Icons.Default.Place),
     Tab("plan", "Plan", Icons.Default.DateRange),
-    Tab("live", "Live", AppIcons.Flight),
     Tab("saved", "Saved", Icons.Default.Star),
 )
 
@@ -110,10 +108,9 @@ private fun AppRoot(vm: SpotterViewModel) {
                 composable("welcome") {
                     WelcomeScreen(vm) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } }
                 }
-                composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goLive = { go("live") }, goMap = { go("map") }, goSettings = { nav.navigate("settings") }) }
+                composable("home") { HomeScreen(vm, pad, goPlan = { go("plan") }, goMap = { go("map") }, goSettings = { nav.navigate("settings") }) }
                 composable("map") { MapScreen(vm, pad) }
                 composable("plan") { PlanScreen(vm, pad, goMap = { go("map") }) }
-                composable("live") { LiveScreen(vm, pad) }
                 composable("saved") { SavedScreen(vm, pad, goMap = { go("map") }) }
                 composable("settings") {
                     SettingsScreen(

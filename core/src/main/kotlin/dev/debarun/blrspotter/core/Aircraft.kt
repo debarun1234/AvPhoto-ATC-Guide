@@ -84,22 +84,19 @@ object AircraftDb {
     }
 }
 
-/** Phone / camera lens expressed as a 35 mm equivalent focal length. */
+/** Lens focal length as a full-frame (35 mm) equivalent. Multiply by 1.5 for Nikon/Sony/Fuji APS-C, 1.6 for Canon APS-C. */
 data class Lens(val label: String, val focalMm: Double) {
-    /** Horizontal field of view in degrees for a 4:3 landscape frame (34.6 mm equivalent width). */
+    /** Horizontal field of view in degrees for a landscape full-frame sensor (36 mm wide). */
     val hfovDeg: Double get() = Geo.deg(2 * kotlin.math.atan(FRAME_W / (2 * focalMm)))
 
     /** Width of scene covered at [distM] metres. */
     fun coverageM(distM: Double) = distM * FRAME_W / focalMm
 
     companion object {
-        const val FRAME_W = 34.6
+        const val FRAME_W = 36.0
 
-        /** Galaxy S25 Ultra: ultrawide, main, in-sensor 2x, 3x tele, 5x tele, in-sensor 10x (approx. 35 mm equivalents). */
-        val s25Ultra = listOf(
-            Lens("0.6x", 13.0), Lens("1x", 24.0), Lens("2x", 48.0),
-            Lens("3x", 70.0), Lens("5x", 111.0), Lens("10x", 230.0),
-        )
-        val default = s25Ultra[4]
+        /** Common telephoto lengths for aircraft photography. */
+        val presets = listOf(70.0, 100.0, 135.0, 200.0, 300.0, 400.0, 500.0, 600.0).map { Lens("${it.toInt()} mm", it) }
+        val default = presets[3]
     }
 }

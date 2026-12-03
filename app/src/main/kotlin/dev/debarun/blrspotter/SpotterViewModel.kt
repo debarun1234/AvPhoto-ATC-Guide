@@ -663,7 +663,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         if (snap == null) notes.add("No road data yet, so these are open-ground positions that may be inside the airport fence. Download road data in Settings for real, public places to stand.")
         if (walls != null) notes.add("Views assume a ${k.wallFt} ft boundary wall on flat ground, and flyovers about 5 m high. Buildings and trees are not modelled. Check on site and mark the result in Saved.")
         else if (wallM > 0) notes.add("The wall check needs road data (it uses the airport boundary). Download it in Settings.")
-        if (decision.confidence == Confidence.LOW) notes.add("The runway direction is a weak call (light wind). Check the Live tab or set the flow by hand.")
+        if (decision.confidence == Confidence.LOW) notes.add("The runway direction is a weak call (light wind). Check the Now tab or set the flow by hand.")
         if (el < -8) notes.add("The sun is well below the horizon at this time.")
         if (spots.isEmpty()) notes.add("Nothing workable for this shot and lens inside the search radius. Try a longer lens, another shot or a wider search zone in Settings.")
 

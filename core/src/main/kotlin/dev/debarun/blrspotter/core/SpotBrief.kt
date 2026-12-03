@@ -95,9 +95,9 @@ data class SpotBrief(
 
             val ext = SpotEngine.apparentExtent(req.aircraft, s.aspectDeg)
             val f50 = 0.5 * s.subjectDistM * Lens.FRAME_W / ext
-            val bestLens = Lens.s25Ultra.minByOrNull { abs(it.focalMm - f50) }!!
+            val halfFrameMm = ((f50 / 10).roundToInt() * 10).coerceIn(10, 1000)
             val frame = "At ${req.lens.focalMm.roundToInt()} mm the ${req.aircraft.name} fills about ${s.fillPct}% of the frame width" +
-                if (s.fillPct in 35..70) "." else ". For about half the frame use the ${bestLens.label} lens."
+                if (s.fillPct in 35..70) "." else ". For about half the frame use around $halfFrameMm mm."
 
             val view = when {
                 s.viewConfirmed -> "You marked this view as clear."

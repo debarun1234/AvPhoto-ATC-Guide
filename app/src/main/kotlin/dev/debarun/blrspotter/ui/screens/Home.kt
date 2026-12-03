@@ -64,7 +64,7 @@ fun openNavigation(ctx: android.content.Context, lat: Double, lon: Double, name:
 fun openNavigation(ctx: android.content.Context, spot: ScoredSpot) = openNavigation(ctx, spot.pos.lat, spot.pos.lon, spot.roadName)
 
 @Composable
-fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goLive: () -> Unit, goMap: () -> Unit, goSettings: () -> Unit) {
+fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goMap: () -> Unit, goSettings: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val plan by vm.planResult.collectAsStateWithLifecycle()
     val flowNow by vm.flowNow.collectAsStateWithLifecycle()
@@ -216,7 +216,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goL
 
         // live
         item {
-            SpotterCard(onClick = goLive) {
+            SpotterCard(onClick = goMap) {
                 SectionTitle("On approach now") {
                     IconButton(onClick = { vm.refreshTraffic() }, Modifier.size(32.dp)) { Icon(Icons.Default.Refresh, "Refresh", Modifier.size(18.dp)) }
                 }
