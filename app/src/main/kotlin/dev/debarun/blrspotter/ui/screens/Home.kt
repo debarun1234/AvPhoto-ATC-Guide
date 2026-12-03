@@ -61,6 +61,7 @@ import dev.debarun.blrspotter.ui.components.SectionTitle
 import dev.debarun.blrspotter.ui.components.SpotterCard
 import dev.debarun.blrspotter.ui.components.Stat
 import dev.debarun.blrspotter.ui.components.SunDial
+import dev.debarun.blrspotter.ui.components.SunDialLegend
 import dev.debarun.blrspotter.ui.components.TrafficPolling
 import java.time.Instant
 
@@ -175,10 +176,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                             )
                         }
                     }
-                    Text(
-                        "Arrows show which way aircraft move. The dot is the sun, and the gold arc is where it sits during golden hour.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    SunDialLegend(hasSpot = top != null, sunUp = sunNow.elevation > -6)
                     Text(flowNow.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

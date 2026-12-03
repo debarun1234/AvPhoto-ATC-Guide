@@ -1,12 +1,26 @@
 package dev.debarun.blrspotter.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -20,8 +34,12 @@ import androidx.compose.ui.unit.sp
 import dev.debarun.blrspotter.core.Blr
 import dev.debarun.blrspotter.core.Flow
 import dev.debarun.blrspotter.core.Geo
+import dev.debarun.blrspotter.ui.theme.Golden
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** Colour of the best-spot marker on the dial and in its legend. Fixed, so it never matches the theme accent. */
+val SpotMarker = Color(0xFF2EC4A0)
 
 /** Azimuth sweep of the sun during a golden hour, start to end, clockwise. */
 data class AzArc(val from: Double, val to: Double)
@@ -72,7 +90,7 @@ fun SunDial(
             var sweep = (a.to - a.from) % 360
             if (sweep < 0) sweep += 360
             drawArc(
-                color = cs.primary, startAngle = (a.from - 90).toFloat(), sweepAngle = sweep.toFloat(), useCenter = false,
+                color = Golden, startAngle = (a.from - 90).toFloat(), sweepAngle = sweep.toFloat(), useCenter = false,
                 topLeft = Offset(c.x - r, c.y - r), size = Size(2 * r, 2 * r),
                 style = Stroke(9.dp.toPx(), cap = StrokeCap.Round),
             )
@@ -100,8 +118,8 @@ fun SunDial(
                 val dir = if (flow == Flow.EAST) 1f else -1f
                 for (k in -1..1) {
                     val x = c.x + k * half * 0.5f
-                    drawLine(cs.primary, Offset(x - dir * 5.dp.toPx(), yy - 5.dp.toPx()), Offset(x + dir * 2.dp.toPx(), yy), 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(cs.primary, Offset(x - dir * 5.dp.toPx(), yy + 5.dp.toPx()), Offset(x + dir * 2.dp.toPx(), yy), 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(cs.surface, Offset(x - dir * 4.dp.toPx(), yy - 3.dp.toPx()), Offset(x + dir * 2.dp.toPx(), yy), 1.6.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(cs.surface, Offset(x - dir * 4.dp.toPx(), yy + 3.dp.toPx()), Offset(x + dir * 2.dp.toPx(), yy), 1.6.dp.toPx(), cap = StrokeCap.Round)
                 }
                 val l = if (idx == 0) "09L" else "09R"
                 val rr = if (idx == 0) "27R" else "27L"
@@ -116,19 +134,45 @@ fun SunDial(
         // where to stand
         if (standBearing != null) {
             val p = polar(r * 0.80f, standBearing)
-            drawLine(cs.secondary.copy(alpha = 0.35f), c, p, 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx())))
-            drawCircle(cs.secondary, 7.dp.toPx(), p)
-            drawCircle(cs.surface, 3.dp.toPx(), p)
+            drawLine(SpotMarker.copy(alpha = 0.45f), c, p, 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx())))
+            drawCircle(SpotMarker, 7.dp.toPx(), p)
+            drawCircle(Color.White, 3.dp.toPx(), p)
         }
 
         // the sun
         val sp = polar(r, sunAz)
         if (sunEl > -6) {
-            drawLine(cs.primary.copy(alpha = 0.25f), c, sp, 1.dp.toPx())
-            drawCircle(cs.primary.copy(alpha = 0.22f), 17.dp.toPx(), sp)
-            drawCircle(cs.primary, 8.dp.toPx(), sp)
+            drawLine(Golden.copy(alpha = 0.35f), c, sp, 1.dp.toPx())
+            drawCircle(Golden.copy(alpha = 0.28f), 15.dp.toPx(), sp)
+            drawCircle(Golden, 8.dp.toPx(), sp)
         } else {
             drawCircle(cs.outline, 8.dp.toPx(), sp, style = Stroke(2.dp.toPx()))
         }
+    }
+}
+
+/** Plain-language key for the dial, using the same colours the dial draws with. */
+@Composable
+fun SunDialLegend(hasSpot: Boolean, sunUp: Boolean, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LegendItem(Golden, CircleShape, 10.dp, 10.dp, if (sunUp) "Sun right now" else "Sun (below the horizon)")
+            LegendItem(Golden, RoundedCornerShape(50), 16.dp, 5.dp, "Sun's path in golden hour")
+            if (hasSpot) LegendItem(SpotMarker, CircleShape, 10.dp, 10.dp, "Direction of your best spot")
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LegendItem(cs.onSurface, RoundedCornerShape(50), 16.dp, 5.dp, "Runways, arrows show direction aircraft move")
+            LegendItem(cs.secondary, RoundedCornerShape(50), 16.dp, 3.dp, "Dashed: aircraft approach")
+            LegendItem(cs.tertiary, RoundedCornerShape(50), 16.dp, 3.dp, "Dashed: aircraft climb out")
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(color: Color, shape: androidx.compose.ui.graphics.Shape, w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(w).height(h).clip(shape).background(color)) }
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
