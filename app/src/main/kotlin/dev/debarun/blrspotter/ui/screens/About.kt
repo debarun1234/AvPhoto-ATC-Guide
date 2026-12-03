@@ -104,10 +104,25 @@ fun AboutScreen(onBack: () -> Unit) {
             }
         }
         item {
-            FoldCard(AppIcons.SunLine, "How it works", summary = "Light, runway direction and spots") {
-                Text("Light. The sun's position is calculated on the phone for any date and time. Golden hour runs from 4° below the horizon to the elevation you choose.", style = MaterialTheme.typography.bodyMedium, color = dim)
-                Text("Runway direction. Both runways run east to west and aircraft take off and land into the wind, so traffic flows either east (RWY 09) or west (RWY 27). The app reads live ADS-B traffic first, then the airport weather report, then the wind forecast for later times. It does not assume a fixed 12-hour pattern, and ATC has the final say.", style = MaterialTheme.typography.bodyMedium, color = dim)
-                Text("Spots. Public roads from OpenStreetMap, outside the airport boundary, are scored for each shot on three things: whether the sun lights the aircraft the way you asked, the angle you see it from, and how big it is in frame with your lens.", style = MaterialTheme.typography.bodyMedium, color = dim)
+            FoldCard(AppIcons.Person, "Why I built this", summary = "Made for my own shots at BLR", startOpen = true) {
+                Text(
+                    "I'm an aviation enthusiast from Bangalore and I photograph aircraft with a Canon EOS R6 Mark III. " +
+                        "At an airport, where you stand decides the shot. The runway in use changes with the wind, and the sun has to fall on the aircraft the right way at golden hour.",
+                    style = MaterialTheme.typography.bodyMedium, color = dim,
+                )
+                Text(
+                    "BLR Spotter works that out for me, so I spend my time shooting instead of guessing which side of the airport to be on.",
+                    style = MaterialTheme.typography.bodyMedium, color = dim,
+                )
+            }
+        }
+        item {
+            FoldCard(AppIcons.Pin, "What's next", summary = "Other cities and airports") {
+                Text(
+                    "Bengaluru is where it starts. The same idea works at any airport: the runway layout, the wind and the sun decide the spot.",
+                    style = MaterialTheme.typography.bodyMedium, color = dim,
+                )
+                Text("I plan to bring BLR Spotter to other cities and airports.", style = MaterialTheme.typography.bodyMedium, color = dim)
             }
         }
         item {
