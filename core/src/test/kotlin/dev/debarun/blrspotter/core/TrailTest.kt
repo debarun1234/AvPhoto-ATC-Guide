@@ -29,4 +29,32 @@ class TrailTest {
         val mid = Trail.color(5_000.0)
         assertTrue(mid != Trail.color(0.0) && mid != Trail.color(10_000.0))
     }
+
+    private fun pt(lat: Double, lon: Double, alt: Double?, ground: Boolean = false) = TrailPoint(LatLon(lat, lon), alt, ground)
+
+    @Test fun cutsAtTheLastTakeOffWhenTheGroundIsMarked() {
+        val t = listOf(pt(26.7, 80.9, 30_000.0), pt(23.07, 72.63, 0.0, true), pt(23.07, 72.64, 0.0, true), pt(23.0, 72.7, 800.0), pt(20.0, 73.0, 20_000.0))
+        val c = Trail.currentFlight(t, null)
+        assertEquals(3, c.size)
+        assertTrue(c.first().onGround)
+    }
+
+    @Test fun cutsNearTheOriginWhenNothingMarksTheGround() {
+        val amd = LatLon(23.0772, 72.6347)
+        val t = listOf(pt(26.7, 80.9, 33_000.0), pt(26.0, 78.0, 33_000.0), pt(23.1, 72.7, 3_000.0), pt(23.0, 72.5, 4_000.0), pt(20.0, 73.0, 30_000.0))
+        val c = Trail.currentFlight(t, amd)
+        assertEquals(listOf(23.0, 20.0), c.map { it.pos.lat })
+    }
+
+    @Test fun overflyingTheOriginHighUpDoesNotCut() {
+        val o = LatLon(23.0772, 72.6347)
+        val t = listOf(pt(26.0, 78.0, 33_000.0), pt(23.1, 72.7, 35_000.0), pt(20.0, 73.0, 35_000.0))
+        assertEquals(t, Trail.currentFlight(t, o))
+    }
+
+    @Test fun leavesTheTrackAloneWithoutAnyClue() {
+        val t = listOf(pt(13.0, 77.0, 1_000.0), pt(13.1, 77.1, 2_000.0))
+        assertEquals(t, Trail.currentFlight(t, null))
+        assertEquals(t, Trail.currentFlight(t, LatLon(28.5, 77.1)))
+    }
 }

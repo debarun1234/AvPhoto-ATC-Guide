@@ -333,12 +333,13 @@ fun MapScreen(vm: SpotterViewModel, pad: PaddingValues) {
                 }
                 if (locatedNow) m.overlays.add(myLoc)
                 }
-                trailOverlay.points = if (trail.on && trail.hex == selectedHex && trail.points.isNotEmpty()) {
-                    // end the ribbon on the aircraft's latest position so it reaches the plane
-                    val now = world.aircraft.firstOrNull { it.hex == selectedHex }
-                    trail.points + listOfNotNull(now?.pos?.let { dev.debarun.blrspotter.core.TrailPoint(it, now.altFt?.toDouble(), now.onGround) })
-                } else emptyList()
                 val dep = details?.takeIf { it.hex == selectedHex }?.route?.origin
+                trailOverlay.points = if (trail.on && trail.hex == selectedHex && trail.points.isNotEmpty()) {
+                    // only this flight, and end the ribbon on the aircraft's latest position so it reaches the plane
+                    val now = world.aircraft.firstOrNull { it.hex == selectedHex }
+                    dev.debarun.blrspotter.core.Trail.currentFlight(trail.points, dep?.pos) +
+                        listOfNotNull(now?.pos?.let { dev.debarun.blrspotter.core.TrailPoint(it, now.altFt?.toDouble(), now.onGround) })
+                } else emptyList()
                 trailOverlay.origin = dep?.pos
                 trailOverlay.originCode = dep?.code
                 aircraftOverlay.aircraft = world.aircraft

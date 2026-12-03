@@ -26,6 +26,27 @@ object Trail {
         }
     }
 
+    /**
+     * OpenSky can hand back the previous leg joined onto this one when the aircraft turned round quickly (a track that
+     * starts in Lucknow for an Ahmedabad to Bengaluru flight). Keep only the current flight: start at the last take-off
+     * if the data marks the ground, otherwise at the last time the aircraft was low and close to the scheduled origin.
+     * With neither, or if cutting would leave less than two points, the track is returned as it came.
+     */
+    fun currentFlight(points: List<TrailPoint>, origin: LatLon?): List<TrailPoint> {
+        val lift = points.indices.lastOrNull { i -> i + 1 < points.size && points[i].onGround && !points[i + 1].onGround }
+        val start = lift ?: origin?.let { o ->
+            points.indices.lastOrNull { i ->
+                val p = points[i]
+                Geo.distance(p.pos, o) <= ORIGIN_RADIUS_M && (p.altFt == null || p.altFt < ORIGIN_MAX_ALT_FT)
+            }
+        } ?: return points
+        val kept = points.drop(start)
+        return if (kept.size >= 2) kept else points
+    }
+
+    private const val ORIGIN_RADIUS_M = 20_000.0
+    private const val ORIGIN_MAX_ALT_FT = 10_000.0
+
     /** Altitude stops of the gradient, in feet, with the colour at each (ARGB). Matches the aircraft colours on the map. */
     val stops: List<Pair<Double, Int>> = listOf(
         0.0 to 0xFF4FD1A5.toInt(),
