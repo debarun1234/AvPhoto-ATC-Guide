@@ -28,7 +28,7 @@
 
 var SHEET_ID = "PASTE_YOUR_SHEET_ID_HERE";
 var SHEET_NAME = "Waitlist";
-var PRICES = ["49", "99", "149", "free", ""];
+var PRICES = ["99", "149", "free", ""];
 
 function sheet_() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
