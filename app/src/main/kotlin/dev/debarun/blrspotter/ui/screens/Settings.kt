@@ -37,6 +37,7 @@ import dev.debarun.blrspotter.ui.components.AppIcons
 import dev.debarun.blrspotter.ui.components.FaqRow
 import dev.debarun.blrspotter.ui.components.FoldCard
 import dev.debarun.blrspotter.ui.components.GuideRow
+import dev.debarun.blrspotter.ui.components.ProBanner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.debarun.blrspotter.SpotterViewModel
 import dev.debarun.blrspotter.data.AltUnit
@@ -98,7 +99,7 @@ private fun SliderRow(title: String, valueText: String, value: Float, range: Clo
 }
 
 @Composable
-fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit, onWelcome: () -> Unit) {
+fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit, onWelcome: () -> Unit, onPro: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val roads by vm.roads.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
@@ -136,7 +137,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
                 )
                 FaqRow(
                     "Why is a route missing, or shown as an estimate?",
-                    "Some flights use special callsigns that no schedule lists. For those the app works out the airport from the aircraft itself: a descent near an airport means it is arriving there, a climb away from one means it just left. The other end shows as \"?\" until the trail is on and starts at an airport. Estimates are labelled.",
+                    "Some flights use special callsigns that no schedule lists. For those the app works out the airport from the aircraft itself: a descent near an airport means it is arriving there, a climb away from one means it just left. The other end shows as \"?\" until the trail is on and starts at an airport. Estimates are labelled. A planned Pro version would use flight-plan data for every flight: see the banner at the bottom of Settings.",
                 )
                 FaqRow(
                     "Can the route be wrong?",
@@ -265,6 +266,8 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
                 OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth()) { Text("Reset all settings") }
             }
         }
+
+        item { ProBanner(onClick = onPro) }
     }
 
     if (confirmReset) AlertDialog(

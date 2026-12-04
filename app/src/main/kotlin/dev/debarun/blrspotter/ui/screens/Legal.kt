@@ -26,9 +26,6 @@ import androidx.compose.ui.unit.dp
 import dev.debarun.blrspotter.ui.components.AppIcons
 import dev.debarun.blrspotter.ui.components.SpotterCard
 
-/** Contact address shown at the bottom of both pages. Left empty, the Contact section is hidden. */
-private const val CONTACT_EMAIL = ""
-
 private const val UPDATED = "3 December 2026"
 
 private class LegalSection(val title: String, val text: List<String>, val bullets: List<String> = emptyList())
@@ -61,6 +58,10 @@ private val privacySections = listOf(
             "Road data (Overpass servers): the airport area when you download or refresh road data.",
             "Map background (OpenStreetMap tile servers): the tiles for the area you view.",
         ),
+    ),
+    LegalSection(
+        "Pro waitlist",
+        listOf("Pro is planned and not on sale. If you tap Join the waitlist, your email app opens a draft addressed to me. The app does not send it and never sees your address. Nothing goes unless you send it, and I use your address only to tell you about Pro."),
     ),
     LegalSection(
         "What I do not do",
