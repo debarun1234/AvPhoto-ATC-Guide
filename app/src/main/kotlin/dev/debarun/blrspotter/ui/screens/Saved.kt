@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -95,11 +96,13 @@ fun SavedScreen(vm: SpotterViewModel, pad: PaddingValues, goMap: () -> Unit, onB
                     { when (it) { "ok" -> "View confirmed"; "blocked" -> "View blocked"; else -> "Not checked" } },
                     { vm.markView(sp.id, it) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { openNavigation(ctx, sp.lat, sp.lon, sp.name) }) { Text("Navigate") }
-                    FilledTonalButton(onClick = { vm.focus.value = pos; goMap() }) { Text("On map") }
-                    TextButton(onClick = { editing = sp }) { Text("Edit") }
-                    TextButton(onClick = { deleting = sp }) { Text("Delete") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { openNavigation(ctx, sp.lat, sp.lon, sp.name) }, Modifier.weight(1f)) { Text("Navigate", maxLines = 1) }
+                    FilledTonalButton(onClick = { vm.focus.value = pos; goMap() }, Modifier.weight(1f)) { Text("On map", maxLines = 1) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                    TextButton(onClick = { editing = sp }) { Text("Edit", maxLines = 1) }
+                    TextButton(onClick = { deleting = sp }) { Text("Delete", maxLines = 1) }
                 }
             }
         }
