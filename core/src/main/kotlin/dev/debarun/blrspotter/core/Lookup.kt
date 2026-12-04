@@ -24,6 +24,8 @@ data class RouteInfo(
     val stops: List<AirportRef> = emptyList(),
     /** True when the schedule lists the opposite direction and the aircraft's heading says it is flying this way round. */
     val inferred: Boolean = false,
+    /** True when no schedule exists for the callsign and the airports were worked out from the aircraft's own movement. */
+    val estimated: Boolean = false,
 )
 
 /** A lat/lon rectangle, as seen on the map. */

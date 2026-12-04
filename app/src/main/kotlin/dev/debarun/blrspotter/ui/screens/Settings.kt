@@ -135,6 +135,10 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
                     "A quick turnaround can make the track service join the previous flight onto this one. The app shows only the current flight: from the last take-off, or from where the aircraft was last low and within 20 km of its scheduled origin.",
                 )
                 FaqRow(
+                    "Why is a route missing, or shown as an estimate?",
+                    "Some flights use special callsigns that no schedule lists. For those the app works out the airport from the aircraft itself: a descent near an airport means it is arriving there, a climb away from one means it just left. The other end shows as \"?\" until the trail is on and starts at an airport. Estimates are labelled.",
+                )
+                FaqRow(
                     "Can the route be wrong?",
                     "Yes. A route is the scheduled route for that callsign and is shown only when it fits where the aircraft is and which way it is heading. Diversions, swapped aircraft and reused callsigns can still make it differ from the real flight.",
                 )

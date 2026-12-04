@@ -16,6 +16,9 @@ import dev.debarun.blrspotter.core.RouteInfo
 import dev.debarun.blrspotter.core.AircraftInfo
 import dev.debarun.blrspotter.core.AircraftDb
 import dev.debarun.blrspotter.core.Aircraft
+import dev.debarun.blrspotter.core.RouteGuess
+import dev.debarun.blrspotter.core.Airports
+import dev.debarun.blrspotter.core.AirportRef
 import dev.debarun.blrspotter.core.Blr
 import dev.debarun.blrspotter.core.Candidate
 import dev.debarun.blrspotter.core.Confidence
@@ -116,6 +119,8 @@ data class AircraftDetails(
     val routeStatus: RouteStatus = RouteStatus.NONE,
     val info: AircraftInfo? = null,
     val loading: Boolean = true,
+    /** Airports worked out from the aircraft's own movement, only when there is no scheduled route to show. */
+    val guess: RouteInfo? = null,
 )
 
 /** The flight path of the selected aircraft, loaded only when asked for. */
@@ -452,6 +457,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 fetchedFor = WorldFetch(v.center, v.radiusNm, if (wide && note == null) v.radiusNm else nm, wide)
                 _world.value = WorldState(list, Instant.now(), false, null, area.source, nm, wide && note == null, note)
+                refreshGuess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -476,8 +482,25 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             val now = _world.value.aircraft.firstOrNull { it.hex == hex } ?: ac
             val res = now?.let { routeFor(it) } ?: RouteResult(null, RouteStatus.NONE)
             val info = airframeFor(now?.reg ?: hex)
-            if (selectedHex.value == hex) _details.value = AircraftDetails(hex, res.route, res.status, info, loading = false)
+            val guess = if (res.route == null && now != null) guessRoute(now) else null
+            if (selectedHex.value == hex) _details.value = AircraftDetails(hex, res.route, res.status, info, loading = false, guess = guess)
         }
+    }
+
+    private val airports: List<AirportRef> by lazy {
+        runCatching { Airports.parse(getApplication<Application>().assets.open("airports.tsv").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList())
+    }
+
+    private fun guessRoute(ac: Aircraft): RouteInfo? =
+        RouteGuess.infer(ac, _trail.value.takeIf { it.hex == ac.hex && it.on }?.points.orEmpty(), airports)
+
+    /** Re-works the estimate for the selected aircraft as it moves or its trail arrives. Never replaces a scheduled route. */
+    private fun refreshGuess() {
+        val d = _details.value ?: return
+        if (d.loading || d.route != null) return
+        val ac = _world.value.aircraft.firstOrNull { it.hex == d.hex } ?: return
+        val g = guessRoute(ac)
+        if (g != d.guess) _details.value = d.copy(guess = g)
     }
 
     fun toggleFollow() { following.value = !following.value }
@@ -485,7 +508,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     /** Show or hide where the selected aircraft has flown. Fetched on demand, never in the default view. */
     fun toggleTrail() {
         val hex = selectedHex.value ?: return
-        if (_trail.value.on && _trail.value.hex == hex) { _trail.value = TrailState(); return }
+        if (_trail.value.on && _trail.value.hex == hex) { _trail.value = TrailState(); refreshGuess(); return }
         _trail.value = TrailState(hex = hex, on = true, busy = true)
         viewModelScope.launch {
             val result = try {
@@ -503,7 +526,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                     else -> "Could not load the flight path."
                 })
             }
-            if (selectedHex.value == hex && _trail.value.on) _trail.value = result
+            if (selectedHex.value == hex && _trail.value.on) { _trail.value = result; refreshGuess() }
         }
     }
 

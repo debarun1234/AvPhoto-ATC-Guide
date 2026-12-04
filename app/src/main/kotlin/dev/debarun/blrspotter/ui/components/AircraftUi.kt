@@ -134,9 +134,13 @@ fun AircraftCard(
             }
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
         }
-        val route = details?.route
+        val scheduled = details?.route
+        val route = scheduled ?: details?.guess
         if (route != null && (route.origin != null || route.destination != null)) {
-            Text("${route.origin?.code ?: "?"}  →  ${route.destination?.code ?: "?"}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${route.origin?.code ?: "?"}  →  ${route.destination?.code ?: "?"}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                if (route.estimated) Text("estimate", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (expanded) Text(
                 listOfNotNull(route.origin?.city ?: route.origin?.name, route.destination?.city ?: route.destination?.name).joinToString(" to "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -146,7 +150,7 @@ fun AircraftCard(
                 details == null || details.loading -> "Looking up route…"
                 details.routeStatus == RouteStatus.UNAVAILABLE -> "Route service not reachable. Tap ⟳ on the map to retry."
                 details.routeStatus == RouteStatus.CONTRADICTS -> "The scheduled route doesn't match where this aircraft is going, so it is hidden."
-                else -> "No scheduled route on file for this callsign."
+                else -> "No schedule for this callsign. The airports show once the aircraft is climbing out or on approach."
             }
             Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -157,8 +161,11 @@ fun AircraftCard(
             ac.track?.let { Pill("%03d°".format(it.toInt())) }
         }
         if (expanded && route != null) Text(
-            if (route.inferred) "Schedule lists this pair the other way round. Direction taken from the aircraft's heading."
-            else "Route comes from the airline schedule and may not match today's flight.",
+            when {
+                route.estimated -> "No schedule for this callsign. Worked out from the aircraft's height, climb or descent and the nearest airport. A \"?\" means that end is not known."
+                route.inferred -> "Schedule lists this pair the other way round. Direction taken from the aircraft's heading."
+                else -> "Route comes from the airline schedule and may not match today's flight."
+            },
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
