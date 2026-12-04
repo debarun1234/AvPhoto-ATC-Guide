@@ -271,6 +271,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         const val METAR_EVERY_MS = 10 * 60_000L
         const val FORECAST_EVERY_MS = 60 * 60_000L
         const val RETRY_MS = 60_000L
+        const val GUESS_KEEP_MS = 4 * 60 * 60_000L
     }
 
     private class Inputs(
@@ -457,7 +458,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 fetchedFor = WorldFetch(v.center, v.radiusNm, if (wide && note == null) v.radiusNm else nm, wide)
                 _world.value = WorldState(list, Instant.now(), false, null, area.source, nm, wide && note == null, note)
-                refreshGuess()
+                refreshGuess(before.aircraft.firstOrNull { it.hex == selectedHex.value })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -491,15 +492,31 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { Airports.parse(getApplication<Application>().assets.open("airports.tsv").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList())
     }
 
-    private fun guessRoute(ac: Aircraft): RouteInfo? =
-        RouteGuess.infer(ac, _trail.value.takeIf { it.hex == ac.hex && it.on }?.points.orEmpty(), airports)
+    /** What was worked out earlier for an aircraft, so an origin seen on take-off is still known at cruise. */
+    private val guessMemory = HashMap<String, Pair<RouteInfo, Long>>()
+
+    private fun guessRoute(ac: Aircraft, previous: Aircraft? = null): RouteInfo? {
+        val trail = _trail.value.takeIf { it.hex == ac.hex && it.on }?.points.orEmpty()
+        val fresh = RouteGuess.infer(ac, trail, airports, previous)
+        val key = "${ac.hex}/${ac.callsign}"
+        val nowMs = System.currentTimeMillis()
+        val old = guessMemory[key]?.takeIf { nowMs - it.second < GUESS_KEEP_MS }?.first
+        val merged = when {
+            fresh == null -> old
+            old == null -> fresh
+            else -> fresh.copy(origin = fresh.origin ?: old.origin, destination = fresh.destination ?: old.destination)
+                .takeIf { it.origin == null || it.origin?.code != it.destination?.code } ?: fresh
+        }
+        if (merged != null) guessMemory[key] = merged to nowMs
+        return merged
+    }
 
     /** Re-works the estimate for the selected aircraft as it moves or its trail arrives. Never replaces a scheduled route. */
-    private fun refreshGuess() {
+    private fun refreshGuess(previous: Aircraft? = null) {
         val d = _details.value ?: return
         if (d.loading || d.route != null) return
         val ac = _world.value.aircraft.firstOrNull { it.hex == d.hex } ?: return
-        val g = guessRoute(ac)
+        val g = guessRoute(ac, previous)
         if (g != d.guess) _details.value = d.copy(guess = g)
     }
 

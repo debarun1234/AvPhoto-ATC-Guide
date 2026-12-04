@@ -62,4 +62,32 @@ class RouteGuessTest {
         assertEquals("BLR", list[0].code)
         assertEquals(77.7063, list[0].lon!!, 1e-9)
     }
+
+    private fun rolling(gs: Double, ground: Boolean = false, vs: Int? = null) =
+        Aircraft("abc123", "AKJ624Y", "VT-YAV", "B38M", null, "A3", 2_775, ground, gs, 90.0, vs, LatLon(13.1995, 77.7000), 0.5)
+
+    @Test fun speedingUpOnTheAirfieldIsATakeOff() {
+        val r = RouteGuess.infer(rolling(98.0), emptyList(), airports, previous = rolling(80.0))!!
+        assertEquals("BLR", r.origin?.code)
+        assertNull(r.destination)
+    }
+
+    @Test fun slowingDownOnTheAirfieldIsALanding() {
+        val r = RouteGuess.infer(rolling(98.0, ground = true), emptyList(), airports, previous = rolling(118.0, ground = true))!!
+        assertEquals("BLR", r.destination?.code)
+        assertNull(r.origin)
+    }
+
+    @Test fun aSingleReportWhileRollingIsNotEnough() {
+        assertNull(RouteGuess.infer(rolling(98.0), emptyList(), airports))
+    }
+
+    @Test fun taxiingSaysNothing() {
+        assertNull(RouteGuess.infer(rolling(15.0, ground = true), emptyList(), airports, previous = rolling(8.0, ground = true)))
+    }
+
+    @Test fun fastAwayFromAnyAirfieldIsNotARoll() {
+        val far = rolling(98.0).copy(pos = LatLon(15.0, 76.0))
+        assertNull(RouteGuess.infer(far, emptyList(), airports, previous = rolling(80.0).copy(pos = LatLon(15.0, 76.0))))
+    }
 }

@@ -27,19 +27,37 @@ object RouteGuess {
     private const val REACH_M_PER_FT = 5.82 * 1.6
     private const val MIN_REACH_M = 25_000.0
     private const val MAX_REACH_M = 80_000.0
+    /** On the airfield: the runway ends are about 2 km from the airport reference point at the biggest airports. */
+    private const val FIELD_M = 4_500.0
+    private const val ROLL_KT = 50.0
+    private const val SPEED_TREND_KT = 2.0
     private const val TRACK_START_M = 20_000.0
     private const val TRACK_START_MAX_ALT_FT = 8_000
 
-    fun infer(ac: Aircraft, trail: List<TrailPoint>, airports: List<AirportRef>): RouteInfo? {
+    /** [previous] is the aircraft's report from the refresh before this one, used to tell a take-off roll from a landing roll. */
+    fun infer(ac: Aircraft, trail: List<TrailPoint>, airports: List<AirportRef>, previous: Aircraft? = null): RouteInfo? {
         val pos = ac.pos ?: return null
-        if (ac.onGround || airports.isEmpty()) return null
+        if (airports.isEmpty()) return null
         var origin: AirportRef? = null
         var destination: AirportRef? = null
+
+        // rolling on the airfield: speeding up is a take-off, slowing down is a landing; taxiing says nothing
+        val gs = ac.gsKt
+        val field = nearest(pos, airports)?.takeIf { it.second <= FIELD_M }
+        if (field != null && gs != null && gs >= ROLL_KT) {
+            val vs = ac.vsFpm ?: 0
+            val dGs = previous?.takeIf { it.hex == ac.hex }?.gsKt?.let { gs - it }
+            val leaving = vs >= CLIMB_FPM || (dGs != null && dGs >= SPEED_TREND_KT)
+            val arriving = vs <= DESCENT_FPM || (dGs != null && dGs <= -SPEED_TREND_KT)
+            if (leaving && !arriving) origin = field.first
+            if (arriving && !leaving) destination = field.first
+        }
+        if (ac.onGround && origin == null && destination == null) return null
 
         val alt = ac.altFt
         val vs = ac.vsFpm
         val trk = ac.track
-        if (alt != null && vs != null && alt <= MAX_ALT_FT) {
+        if (!ac.onGround && origin == null && destination == null && alt != null && vs != null && alt <= MAX_ALT_FT) {
             val near = nearest(pos, airports)
             if (near != null) {
                 val (apt, dist) = near
@@ -53,7 +71,7 @@ object RouteGuess {
 
         // a track that starts low beside an airport started there; one that starts mid-air says nothing
         val first = Trail.currentFlight(trail, null).firstOrNull()
-        if (origin == null && first != null && (first.onGround || (first.altFt ?: Double.MAX_VALUE) < TRACK_START_MAX_ALT_FT)) {
+        if (!ac.onGround && origin == null && first != null && (first.onGround || (first.altFt ?: Double.MAX_VALUE) < TRACK_START_MAX_ALT_FT)) {
             nearest(first.pos, airports)?.takeIf { it.second <= TRACK_START_M }?.let { origin = it.first }
         }
 
