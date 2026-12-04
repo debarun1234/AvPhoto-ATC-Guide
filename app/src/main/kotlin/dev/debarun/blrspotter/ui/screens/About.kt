@@ -104,10 +104,17 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
             }
         }
         item {
-            FoldCard(AppIcons.Person, "Why I built this", summary = "Made for my own shots at BLR", startOpen = true) {
+            FoldCard(AppIcons.Person, "Why I built this", summary = "A tool for my own shots at BLR", startOpen = true) {
                 Text(
-                    "I photograph aircraft at Bengaluru with a Canon EOS R6 Mark III. Where you stand decides the shot: the runway in use changes with the wind, " +
-                        "and the sun has to fall on the aircraft the right way. BLR Spotter works that out, so I can shoot instead of guess.",
+                    "I photograph aircraft at Bengaluru airport with a Canon EOS R6 Mark III. At an airport, the picture is largely decided before you press the shutter, by where you choose to stand.",
+                    style = MaterialTheme.typography.bodyMedium, color = dim,
+                )
+                Text(
+                    "The runway in use changes with the wind, so the aircraft do not always approach from the same side. The sun also has to light them from the right direction. Guessing both wastes the best light of the day.",
+                    style = MaterialTheme.typography.bodyMedium, color = dim,
+                )
+                Text(
+                    "I built BLR Spotter to answer those questions before I leave home: which way the aircraft will be flying, what the light will be like, and which public road gives the shot I want.",
                     style = MaterialTheme.typography.bodyMedium, color = dim,
                 )
             }
@@ -115,7 +122,7 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
         item {
             FoldCard(AppIcons.Pin, "What's next", summary = "Other airports") {
                 Text(
-                    "Bengaluru first. The same idea works anywhere the runway, wind and sun decide the spot, and I plan to bring it to other airports.",
+                    "Bengaluru is where I started. The same method works at any airport where the runway layout, the wind and the sun decide the spot, and I plan to bring the app to other airports.",
                     style = MaterialTheme.typography.bodyMedium, color = dim,
                 )
             }
