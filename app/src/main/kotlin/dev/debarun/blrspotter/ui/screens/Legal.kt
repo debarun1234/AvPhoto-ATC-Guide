@@ -33,7 +33,7 @@ private class LegalSection(val title: String, val text: List<String>, val bullet
 private val privacySections = listOf(
     LegalSection(
         "The short version",
-        listOf("BLR Spotter has no account, no ads and no analytics. Nothing about you is sent to me. The app only talks to the public data services listed below, to get aircraft, weather and map data."),
+        listOf("BLR Spotter has no account, no ads and no analytics. The app sends nothing about you to me. It only talks to the public data services listed below, to get aircraft, weather and map data. The one exception is the optional Pro waitlist on the BLR Spotter website, described below."),
     ),
     LegalSection(
         "Kept on your phone",
@@ -61,15 +61,18 @@ private val privacySections = listOf(
     ),
     LegalSection(
         "Pro waitlist",
-        listOf("Pro is planned and not on sale. The Pro banner in Settings opens the Pro section of the BLR Spotter website in your browser. The app sends nothing to it. If you vote or sign up, you do it on GitHub with your own GitHub account, what you post is public there, and GitHub's privacy policy applies. The website sets no cookies and uses no analytics. I do not receive your email or any other detail from the app."),
+        listOf(
+            "Pro is planned and not on sale. The Pro banner in Settings opens the Pro section of the BLR Spotter website in your browser. The app sends nothing to it. The website sets no cookies and uses no analytics.",
+            "If you join the waitlist there, I receive the email you type, the monthly price you pick (optional) and the time you joined. They are kept in a private Google Sheet that only I can open, used only to tell you about Pro, and never sold or shared. Only the total number of people on the waitlist is shown publicly. I delete your email if you ask. The sign-up form is processed by Google, under its own privacy policy. Nothing is charged.",
+        ),
     ),
     LegalSection(
         "What I do not do",
-        listOf("I do not run a server for this app, collect your data, sell or share anything about you, show ads, or use analytics or crash-reporting tools. The services above have their own privacy policies, which I do not control."),
+        listOf("I do not run a server for the app, collect data from the app, sell or share anything about you, show ads, or use analytics or crash-reporting tools. The services above have their own privacy policies, which I do not control."),
     ),
     LegalSection(
         "Children",
-        listOf("The app is not directed at children. It collects no personal information from anyone."),
+        listOf("The app and the website are not directed at children. The app collects no personal information from anyone, and the waitlist is for adults."),
     ),
     LegalSection(
         "Changes",
