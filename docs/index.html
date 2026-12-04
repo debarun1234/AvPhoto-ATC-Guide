@@ -162,13 +162,39 @@
 <div class="head" style="max-width:44rem;margin-bottom:0">
 <span class="tag">Planned, not on sale</span>
 <h2 id="pro-h">Pro is planned. Help set the price.</h2>
-<p class="lede">Pro would add the origin and destination of every flight, the full trail from take-off, and past flights. A price vote and a waitlist are open to everyone, and every count is public.</p>
+<p class="lede">Pro would add the origin and destination of every flight, the full trail from take-off, and past flights. Join the waitlist and tell me what you would pay. Nothing is charged.</p>
 </div>
 
-<div class="ballot" id="ballot" aria-live="polite"><p class="muted">Loading the ballot from GitHub.</p></div>
-<div id="waitlist"></div>
+<div class="join">
+<div class="count" aria-live="polite">
+<div class="big" id="count" aria-label="People on the Pro waitlist">&ndash;</div>
+<p id="countNote">on the Pro waitlist</p>
+</div>
 
-<p class="how" style="margin-top:1.2rem"><b>How to vote.</b> Each option is an issue on GitHub. Open it and add a 👍 reaction with your GitHub account. You can vote for more than one price. The numbers above are read live from GitHub, so you can check any of them on the issue itself, and each vote belongs to a real account.</p>
+<form id="wl" class="form" novalidate>
+<label for="email">Email</label>
+<input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
+
+<fieldset>
+<legend>What would you pay a month? <span class="muted">Optional</span></legend>
+<div class="chips">
+<label><input type="radio" name="price" value="49"><span>&#8377;49</span></label>
+<label><input type="radio" name="price" value="99"><span>&#8377;99</span></label>
+<label><input type="radio" name="price" value="149"><span>&#8377;149</span></label>
+<label><input type="radio" name="price" value="free"><span>I would stay on free</span></label>
+</div>
+</fieldset>
+
+<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+<label class="check"><input id="consent" type="checkbox" required><span>Email me when Pro is ready. I can ask to be removed at any time. <a href="privacy.html#pro-waitlist">How my email is used</a></span></label>
+
+<button class="btn primary big-btn" type="submit" id="send">Join the Pro waitlist</button>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+</form>
+</div>
+
+<p class="how">Only the number is public. Your email stays in a private list, is used only to tell you about Pro, and is deleted if you ask.</p>
 
 <table>
 <caption>What Pro would change</caption>
@@ -203,9 +229,9 @@
 
 </main>
 
+<script src="config.js"></script>
 <script>
 (function () {
-  var REPO = "debarun1234/AvPhoto-ATC-Guide", OWNER = "debarun1234";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* runway flow toggle */
@@ -222,54 +248,64 @@
   bE.addEventListener("click", function () { flow(true); });
   bW.addEventListener("click", function () { flow(false); });
 
-  /* ballot, read live from GitHub issues labelled pro-vote and pro-waitlist */
-  function get(label) {
-    var key = "blr-" + label, hit;
-    try { hit = JSON.parse(sessionStorage.getItem(key) || "null"); } catch (e) { hit = null; }
-    if (hit && Date.now() - hit.t < 300000) return Promise.resolve(hit.v);
-    var url = "https://api.github.com/repos/" + REPO + "/issues?state=open&sort=created&direction=asc&per_page=20&labels=" + label;
-    return fetch(url, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }).then(function (list) {
-      var v = list.filter(function (i) { return !i.pull_request && i.user && i.user.login === OWNER; })
-                  .map(function (i) { return { title: i.title, url: i.html_url, n: (i.reactions && i.reactions["+1"]) || 0 }; });
-      try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {}
-      return v;
-    });
-  }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function link(href, text, cls) { var a = el("a", cls, text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
+  /* waitlist: live count and sign-up, through the Google Apps Script web app set in config.js */
+  var URL_ = window.BLR_WAITLIST_URL || "";
+  var countEl = document.getElementById("count"), noteEl = document.getElementById("countNote");
+  var form = document.getElementById("wl"), statusEl = document.getElementById("status"), send = document.getElementById("send");
+  var shown = null;
 
-  var ballot = document.getElementById("ballot"), wl = document.getElementById("waitlist");
-  var issuesUrl = "https://github.com/" + REPO + "/issues";
-  function soon() {
-    ballot.textContent = "";
-    var p = el("p", "muted", "The ballot could not be loaded just now. The votes live on GitHub, so you can still open them there.");
-    ballot.appendChild(p); ballot.appendChild(link(issuesUrl + "?q=label%3Apro-vote", "Open the ballot on GitHub", "btn ghost small"));
+  function paint(n) {
+    if (typeof n !== "number" || n < 0) return;
+    if (shown === null || reduce || n === shown) { countEl.textContent = n.toLocaleString("en-IN"); shown = n; }
+    else {
+      var from = shown, t0 = null, dur = 900;
+      shown = n;
+      (function step(t) {
+        if (t0 === null) t0 = t;
+        var p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+        countEl.textContent = Math.round(from + (n - from) * e).toLocaleString("en-IN");
+        if (p < 1) requestAnimationFrame(step);
+      })(performance.now());
+    }
+    noteEl.textContent = n === 1 ? "person on the Pro waitlist" : n === 0 ? "Be the first on the Pro waitlist" : "people on the Pro waitlist";
   }
-  get("pro-vote").then(function (opts) {
-    ballot.textContent = "";
-    if (!opts.length) { ballot.appendChild(el("p", "muted", "The ballot opens soon. Come back in a little while.")); return; }
-    var max = Math.max.apply(null, opts.map(function (o) { return o.n; }).concat([1]));
-    opts.forEach(function (o) {
-      var row = el("div", "opt"), t = el("h3", null, o.title), track = el("div", "bar-track"), fill = el("div", "bar-fill");
-      track.appendChild(fill);
-      var n = el("div", "n", String(o.n)); n.setAttribute("aria-label", o.n + " votes");
-      row.appendChild(t); row.appendChild(track); row.appendChild(n); row.appendChild(link(o.url, "Vote on GitHub", "btn primary small"));
-      ballot.appendChild(row);
-      requestAnimationFrame(function () { fill.style.width = (o.n / max * 100) + "%"; });
-    });
-  }).catch(soon);
-  get("pro-waitlist").then(function (w) {
-    if (!w.length) return;
-    var o = w[0], row = el("div", "opt wait"), box = el("div");
-    box.appendChild(el("h3", null, "Join the waitlist"));
-    box.appendChild(el("p", null, "Open the issue and add a 👍. You will be listed publicly by your GitHub name."));
-    var n = el("div", "n", String(o.n)); n.setAttribute("aria-label", o.n + " on the waitlist");
-    row.appendChild(box); row.appendChild(n); row.appendChild(link(o.url, "Join on GitHub", "btn primary small"));
-    wl.appendChild(row);
-  }).catch(function () {});
+  function say(msg, bad) { statusEl.textContent = msg; statusEl.className = "status" + (bad ? " bad" : ""); }
+  function load() {
+    if (!URL_) return;
+    fetch(URL_ + (URL_.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now()).then(function (r) { return r.json(); })
+      .then(function (d) { paint(d.count); }).catch(function () { noteEl.textContent = "The count could not be loaded"; });
+  }
+  if (!URL_) {
+    noteEl.textContent = "Sign-up opens soon";
+    send.disabled = true; send.textContent = "Sign-up opens soon";
+  } else {
+    load();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!URL_) return;
+    var email = document.getElementById("email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { say("Enter a valid email address.", true); document.getElementById("email").focus(); return; }
+    if (!document.getElementById("consent").checked) { say("Tick the box to say it is fine to email you about Pro.", true); return; }
+    var price = (form.querySelector("input[name=price]:checked") || {}).value || "";
+    send.disabled = true; say("Joining...");
+    fetch(URL_, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ email: email, price: price, consent: true, website: form.website.value }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.error || "failed");
+        paint(d.count);
+        form.reset();
+        say(d.already ? "You are already on the list. Thank you." : "You are on the list. Thank you.");
+        send.textContent = "Joined";
+      })
+      .catch(function (e) {
+        send.disabled = false;
+        say(e.message === "invalid_email" ? "That email address does not look right." : "Could not join just now. Try again in a minute.", true);
+      });
+  });
 })();
 </script>
 <footer><div class="wrap">
