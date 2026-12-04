@@ -12,3 +12,6 @@
 *.aab
 *.keystore
 *.jks
+
+# Release signing (never commit these)
+/keystore.properties
