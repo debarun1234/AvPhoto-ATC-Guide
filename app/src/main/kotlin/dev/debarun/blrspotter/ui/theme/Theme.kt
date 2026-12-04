@@ -8,10 +8,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.debarun.blrspotter.data.ThemeMode
@@ -93,10 +96,19 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
+/**
+ * The whole interface is drawn a little smaller than the phone's display size so that more fits on screen.
+ * Text still follows the phone's font-size setting. 1.0 is the phone's own size.
+ */
+private const val UI_SCALE = 0.88f
+
 @Composable
 fun SpotterTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     val scheme: ColorScheme = if (isDark(mode)) dark() else light
-    MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density * UI_SCALE, d.fontScale)) {
+        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
+    }
 }
 
 /** Green / amber / coral for a 0..100 score, readable on both light and dark surfaces. */

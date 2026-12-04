@@ -41,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,13 +121,12 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
     // While a golden hour is on, the call above already says how the sky treats it.
     val goldenLine = if (active != null) null else upcoming?.let { w ->
         val name = if (w.kind == Sun.Kind.GOLDEN_MORNING) "Morning" else "Evening"
-        val outlook = skyAt(w.mid())?.let { Light.windowLine(it) }
-        "$name golden hour in ${Fmt.until(now, w.start)}, ${Fmt.range(w.start, w.end, s)}" + (outlook?.let { "\n$it" } ?: "")
-    } ?: if (active == null) "Both golden hours have passed today. Use Plan to pick another day." else null
+        "$name golden hour in ${Fmt.until(now, w.start)}"
+    } ?: if (active == null) "Golden hours are over for today" else null
 
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 28.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // what is happening, in one sentence
         item {
@@ -139,15 +140,15 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                     }
                     IconButton(onClick = goSaved) { Icon(AppIcons.StarLine, "Saved spots") }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "${Fmt.day(today.date)} · ${Fmt.time(now, s)}",
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(headline, style = MaterialTheme.typography.headlineLarge.copy(brush = brandBrush()))
-                    Text(subline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(headline, style = MaterialTheme.typography.headlineMedium.copy(brush = brandBrush()))
+                    Text(subline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (goldenLine != null) {
-                        Text(goldenLine, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(goldenLine, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -156,7 +157,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         // the day at a glance
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHead("Today's light", "The gold bars are the golden hours: warm, low light. Cloud decides whether they are worth it. Rain, cloud and midday sun make good pictures too.")
+                SectionHead("Today's light")
                 SpotterCard {
                     DayBar(today, now)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -165,8 +166,6 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                     }
                     GoldenRow("Morning golden hour", morning, now, s, morning?.takeIf { now.isBefore(it.end) }?.let { skyAt(it.mid()) }?.let { Light.windowLine(it) })
                     GoldenRow("Evening golden hour", evening, now, s, evening?.takeIf { now.isBefore(it.end) }?.let { skyAt(it.mid()) }?.let { Light.windowLine(it) })
-                    if (skyNow != null) Text(Light.describe(skyNow), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else if (metar.error != null && forecast.error != null) Text("Sky information unavailable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -174,7 +173,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         // which way the planes are going, and where the sun is
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHead("Runway in use", "Which way aircraft are landing and taking off right now.")
+                SectionHead("Runway in use")
                 SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SunDial(
@@ -187,7 +186,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("RWY ${flowNow.flow.runwayNumber}", style = MaterialTheme.typography.headlineMedium)
                             Text(
-                                if (flowNow.flow == Flow.EAST) "Aircraft land and take off towards the east." else "Aircraft land and take off towards the west.",
+                                if (flowNow.flow == Flow.EAST) "Landing and taking off to the east." else "Landing and taking off to the west.",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Pill(
@@ -201,8 +200,10 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                             )
                         }
                     }
-                    SunDialLegend(hasSpot = top != null, sunUp = sunNow.elevation > -6)
-                    Text(flowNow.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    var showKey by remember { mutableStateOf(false) }
+                    if (showKey) SunDialLegend(hasSpot = top != null, sunUp = sunNow.elevation > -6)
+                    if (flowNow.confidence == Confidence.LOW) Text(flowNow.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide key" else "What the marks mean") }
                 }
             }
         }
@@ -213,7 +214,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                 SectionHead(
                     "Best place to stand",
                     if (p == null) "Working it out…" else
-                        "Ranked for ${p.request.shot.label.lowercase()}, ${p.request.light.label.lowercase()}, " +
+                        p.request.shot.label + " · " +
                             (p.window?.let { if (it.kind == Sun.Kind.GOLDEN_MORNING) "morning golden hour" else "evening golden hour" } ?: "your chosen time"),
                 )
                 SpotterCard(container = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -245,7 +246,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                         p.notes.firstOrNull { !it.startsWith("Views assume") }?.let { Note(it, warn = true) }
                     }
                     if (!roads.busy && roads.have < roads.total) {
-                        Note("Road data covers ${roads.have} of ${roads.total} map tiles for this search area, so some places to stand may be missing. Download the rest in Settings.")
+                        Note("Road data covers ${roads.have} of ${roads.total} tiles, so some spots may be missing. Get the rest in Settings.")
                     }
                 }
             }
@@ -254,7 +255,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         // aircraft about to land
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHead("Coming in", "Aircraft lined up to land, nearest first.") {
+                SectionHead("Coming in") {
                     IconButton(onClick = { vm.refreshTraffic() }, Modifier.size(32.dp)) { Icon(Icons.Default.Refresh, "Refresh", Modifier.size(18.dp)) }
                 }
                 SpotterCard(onClick = goMap) {
@@ -263,7 +264,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                     when {
                         t == null && traffic.error != null -> Text("Live traffic unavailable: ${traffic.error}", style = MaterialTheme.typography.bodyMedium)
                         t == null -> Text("Loading…", style = MaterialTheme.typography.bodyMedium)
-                        arrivals.isEmpty() -> Text("Nothing lined up on the runway paths right now (${t.aircraft.size} aircraft within 40 nm).", style = MaterialTheme.typography.bodyMedium)
+                        arrivals.isEmpty() -> Text("Nothing lined up to land right now.", style = MaterialTheme.typography.bodyMedium)
                         else -> arrivals.take(3).forEach { m ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Icon(AppIcons.Flight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
@@ -276,7 +277,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                         }
                     }
                     Text(
-                        "Updated ${Fmt.age(traffic.at, now)} · community ADS-B receivers, so coverage can be patchy",
+                        "Updated ${Fmt.age(traffic.at, now)}",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -287,7 +288,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         item {
             val m = metar.value
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHead("Airport weather", "The latest official report from the airport.")
+                SectionHead("Airport weather")
                 SpotterCard(Modifier.fillMaxWidth()) {
                     if (m == null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -304,6 +305,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                             Stat("Visibility", m.visKm?.let { "%.0f km".format(it) } ?: "—")
                             Stat("Temp", m.tempC?.let { "%.0f °C".format(it) } ?: "—")
                         }
+                        skyNow?.takeIf { it.source == "airport report" }?.let { Text(Light.describe(it).removePrefix("Airport report: ").replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyMedium) }
                         Text("Reported ${m.time?.let { Fmt.time(it, s) } ?: "—"} IST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

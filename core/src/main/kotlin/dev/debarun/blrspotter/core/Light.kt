@@ -57,29 +57,29 @@ object Light {
 
     /** The light right now, from the sun's [elevation] in degrees and the [sky]. A null sky means no weather data. */
     fun now(elevation: Double, goldenTop: Double, sky: Sky?): LightCall {
-        if (elevation < NIGHT_BELOW) return LightCall(LightKind.NIGHT, "Night", "Only aircraft and runway lights. Raise the ISO or use a tripod.")
-        if (elevation < GOLDEN_BOTTOM) return LightCall(LightKind.BLUE, "Blue hour", "Deep blue sky with lit aircraft. The window is short.")
+        if (elevation < NIGHT_BELOW) return LightCall(LightKind.NIGHT, "Night", "Aircraft and runway lights only.")
+        if (elevation < GOLDEN_BOTTOM) return LightCall(LightKind.BLUE, "Blue hour", "Deep blue sky, lit aircraft. Short window.")
         when {
-            storm(sky) -> return LightCall(LightKind.STORM, "Thunderstorm", "Dramatic sky, but lightning is a real risk in the open. Shoot from a car or under cover.")
-            fog(sky) -> return LightCall(LightKind.FOG, "Fog", "Aircraft show up late and flat. Get close, because distant ones vanish.")
-            rain(sky) -> return LightCall(LightKind.RAIN, "Rain", "A wet runway, spray and reflections make strong pictures. Keep the lens dry.")
+            storm(sky) -> return LightCall(LightKind.STORM, "Thunderstorm", "Lightning risk in the open. Shoot from a car.")
+            fog(sky) -> return LightCall(LightKind.FOG, "Fog", "Aircraft appear late and flat. Get close.")
+            rain(sky) -> return LightCall(LightKind.RAIN, "Rain", "Spray and reflections. Keep the lens dry.")
         }
-        val haze = if (hazy(sky)) " Haze softens distant aircraft." else ""
+        val haze = if (hazy(sky)) " Haze softens distance." else ""
         val cover = sky?.cover
         if (elevation <= goldenTop) {
             return when (cover) {
-                Cover.OVERCAST -> LightCall(LightKind.NO_GOLDEN, "Overcast: no golden light", "Cloud hides the low sun. Expect soft, even light instead.$haze")
-                Cover.BROKEN -> LightCall(LightKind.GOLDEN_PATCHY, "Golden hour, broken cloud", "The light comes and goes through gaps. Watch the horizon.$haze")
-                Cover.CLEAR -> LightCall(LightKind.GOLDEN, "Golden hour is on", "Clean, warm, low light with little colour in the sky.$haze")
-                Cover.FEW, Cover.SCATTERED -> LightCall(LightKind.GOLDEN, "Golden hour is on", "Warm, low light with a good chance of colour in the sky.$haze")
+                Cover.OVERCAST -> LightCall(LightKind.NO_GOLDEN, "Overcast: no golden light", "Cloud hides the low sun. Soft light instead.$haze")
+                Cover.BROKEN -> LightCall(LightKind.GOLDEN_PATCHY, "Golden hour, broken cloud", "Light comes and goes. Watch the horizon.$haze")
+                Cover.CLEAR -> LightCall(LightKind.GOLDEN, "Golden hour is on", "Warm, low light. Clean sky.$haze")
+                Cover.FEW, Cover.SCATTERED -> LightCall(LightKind.GOLDEN, "Golden hour is on", "Warm, low light. Good chance of colour.$haze")
                 null -> LightCall(LightKind.GOLDEN, "Golden hour is on", "Warm, low light.")
             }
         }
         return when {
-            cover == Cover.OVERCAST -> LightCall(LightKind.SOFT, "Overcast, soft light", "Even light with no harsh shadows. Good for detail; the sky will be plain.$haze")
-            cover == Cover.BROKEN -> LightCall(LightKind.DRAMATIC, "Cloudy, dramatic sky", "The sun breaks through gaps. Good depth in the sky, and the light changes fast.$haze")
-            elevation > HARSH_ABOVE -> LightCall(LightKind.HARSH, "Harsh midday sun", "Hard overhead light. Keep the sun behind you; the underside of the aircraft will be dark.$haze")
-            else -> LightCall(LightKind.BRIGHT, "Bright daylight", "Clean, contrasty light. Best with the sun behind or beside you.$haze")
+            cover == Cover.OVERCAST -> LightCall(LightKind.SOFT, "Overcast, soft light", "Even light, no harsh shadows. Plain sky.$haze")
+            cover == Cover.BROKEN -> LightCall(LightKind.DRAMATIC, "Cloudy, dramatic sky", "Sun through gaps. Depth in the sky.$haze")
+            elevation > HARSH_ABOVE -> LightCall(LightKind.HARSH, "Harsh midday sun", "Hard overhead light. Keep the sun behind you.$haze")
+            else -> LightCall(LightKind.BRIGHT, "Bright daylight", "Clean, contrasty light. Sun behind or beside you.$haze")
         }
     }
 
