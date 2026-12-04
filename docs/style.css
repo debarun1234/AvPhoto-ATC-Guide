@@ -153,3 +153,13 @@ footer p { max-width: 52rem; }
   .plane { animation: none; }
   .bar-fill, .rwy .fly { transition: none; }
 }
+
+/* gallery */
+.gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.9rem, 2vw, 1.6rem); padding: 0; margin: 0; list-style: none; align-items: start; }
+.gallery li { display: grid; gap: .8rem; }
+.gallery img { width: 100%; height: auto; display: block; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 24px 60px -28px rgba(0, 0, 0, .85); background: var(--surface); }
+.gallery p { color: var(--muted); font-size: .94rem; line-height: 1.45; }
+@media (max-width: 860px) {
+  .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.25rem; gap: 1rem; padding-bottom: .8rem; margin-inline: -1.25rem; padding-inline: 1.25rem; scrollbar-width: thin; }
+  .gallery li { flex: 0 0 min(72vw, 280px); scroll-snap-align: start; }
+}
