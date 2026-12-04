@@ -4,7 +4,7 @@ package dev.debarun.blrspotter.ui.screens
  * Where people can write to the maker: the Contact line on the Privacy and Terms pages.
  * Left empty, the line is hidden. Set it once here.
  */
-internal const val CONTACT_EMAIL = ""
+internal const val CONTACT_EMAIL = "debarun.ghosh.2024@gmail.com"
 
 /**
  * The public GitHub page the Pro banner opens: what Pro would include, the price vote and the waitlist.

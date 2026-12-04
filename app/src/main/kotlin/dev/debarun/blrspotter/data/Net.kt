@@ -9,7 +9,7 @@ import java.net.URLEncoder
 
 object Net {
     /** Identifies the app to public APIs. Deliberately carries no personal details. */
-    const val UA = "BLRSpotter/0.1 (Android personal-use app)"
+    const val UA = "BLRSpotter/0.1 (Android; +https://github.com/debarun1234/AvPhoto-ATC-Guide)"
 
     suspend fun get(url: String, timeoutMs: Int = 15_000): String = withContext(Dispatchers.IO) {
         val c = URL(url).openConnection() as HttpURLConnection
