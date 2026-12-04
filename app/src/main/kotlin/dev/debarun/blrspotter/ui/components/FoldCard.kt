@@ -1,7 +1,12 @@
 package dev.debarun.blrspotter.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+private const val FOLD_MS = 220
+
 /**
  * A card that starts folded: an icon, a title and a one-line summary. Tap it to open the detail.
  * Used wherever a screen would otherwise be a wall of text.
@@ -54,7 +61,7 @@ fun FoldCard(
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     SpotterCard(modifier.fillMaxWidth(), container = container, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
-        Column(Modifier.animateContentSize()) {
+        Column {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = !open }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -71,7 +78,12 @@ fun FoldCard(
                 }
                 Icon(AppIcons.Chevron, if (open) "Collapse" else "Expand", Modifier.size(22.dp).rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            AnimatedVisibility(open) {
+            // one timed animation drives both the text and the card, so the card closes with its content
+            AnimatedVisibility(
+                open,
+                enter = expandVertically(tween(FOLD_MS, easing = FastOutSlowInEasing)) + fadeIn(tween(FOLD_MS)),
+                exit = shrinkVertically(tween(FOLD_MS, easing = FastOutSlowInEasing)) + fadeOut(tween(FOLD_MS)),
+            ) {
                 Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
             }
         }
