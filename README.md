@@ -36,7 +36,7 @@ Made by [Debarun Ghosh](https://github.com/debarun1234), an aviation enthusiast 
 
 ## FAQ
 
-**Is it free?** Yes. A paid Pro version is planned (see below). Nothing in the app today moves behind it.
+**Is it free?** Yes. A paid Pro version is planned (see below), but nothing is on sale yet.
 
 **Does it need an account or internet?** No account. Sun and golden hour work offline, and so do the built-in roads. Live aircraft, weather and extra road data need internet.
 
