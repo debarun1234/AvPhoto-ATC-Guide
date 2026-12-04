@@ -76,7 +76,7 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
                 Text("BLR Spotter", style = MaterialTheme.typography.headlineMedium.copy(brush = brandBrush()))
                 Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = dim)
                 Text(
-                    "Find the side of Bengaluru airport to stand on for the aircraft and the light you want.",
+                    "Which side of Bengaluru airport to stand on, for the shot and the light you want.",
                     style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 )
             }
@@ -106,23 +106,18 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
         item {
             FoldCard(AppIcons.Person, "Why I built this", summary = "Made for my own shots at BLR", startOpen = true) {
                 Text(
-                    "I'm an aviation enthusiast from Bangalore and I photograph aircraft with a Canon EOS R6 Mark III. " +
-                        "At an airport, where you stand decides the shot. The runway in use changes with the wind, and the sun has to fall on the aircraft the right way at golden hour.",
-                    style = MaterialTheme.typography.bodyMedium, color = dim,
-                )
-                Text(
-                    "BLR Spotter works that out for me, so I spend my time shooting instead of guessing which side of the airport to be on.",
+                    "I photograph aircraft at Bengaluru with a Canon EOS R6 Mark III. Where you stand decides the shot: the runway in use changes with the wind, " +
+                        "and the sun has to fall on the aircraft the right way. BLR Spotter works that out, so I can shoot instead of guess.",
                     style = MaterialTheme.typography.bodyMedium, color = dim,
                 )
             }
         }
         item {
-            FoldCard(AppIcons.Pin, "What's next", summary = "Other cities and airports") {
+            FoldCard(AppIcons.Pin, "What's next", summary = "Other airports") {
                 Text(
-                    "Bengaluru is where it starts. The same idea works at any airport: the runway layout, the wind and the sun decide the spot.",
+                    "Bengaluru first. The same idea works anywhere the runway, wind and sun decide the spot, and I plan to bring it to other airports.",
                     style = MaterialTheme.typography.bodyMedium, color = dim,
                 )
-                Text("I plan to bring BLR Spotter to other cities and airports.", style = MaterialTheme.typography.bodyMedium, color = dim)
             }
         }
         item {

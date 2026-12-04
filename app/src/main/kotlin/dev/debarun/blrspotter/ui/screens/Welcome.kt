@@ -75,63 +75,75 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
             ) {
                 when (page) {
                     0 -> {
-                        IconBadge(AppIcons.SunLine, size = 104.dp)
-                        Text("Shoot BLR in the best light", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                        IconBadge(AppIcons.SunLine, size = 96.dp)
+                        Text("Where to stand at BLR", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                         Text(
-                            "Tell the app what you want to photograph. It works out which side of Bengaluru airport to stand on, and when.",
+                            "Pick the shot you want. The app tells you which side of the airport to stand on, and whether the light will be there.",
                             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
                         )
-                        Spacer(Modifier.height(6.dp))
-                        FoldCard(AppIcons.SunLine, "Light", summary = "Golden hour, worked out on your phone") {
-                            Text("The sun's position is calculated for any date and time. Golden hour is the low, warm light that photographs best.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        Spacer(Modifier.height(4.dp))
+                        FoldCard(AppIcons.Flight, "Runway in use", summary = "East (09) or west (27), from live traffic and wind", startOpen = true) {
+                            Text(
+                                "Aircraft land and take off into the wind. East flow means they head east, so a nose-on shot wants the morning sun behind you. West flow is the reverse, with the evening sun.",
+                                style = MaterialTheme.typography.bodyMedium, color = dim,
+                            )
                         }
-                        FoldCard(AppIcons.Crosshair, "Places", summary = "Real public roads near the runways") {
-                            Text("Suggestions are public roads outside the airport boundary, ranked for the shot you pick.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        FoldCard(AppIcons.SunLine, "Light", summary = "Sun and cloud, from the airport report") {
+                            Text(
+                                "Golden hour counts only if the airport's cloud report lets the sun through. Overcast, rain and midday sun are called out too, because they make good pictures as well.",
+                                style = MaterialTheme.typography.bodyMedium, color = dim,
+                            )
+                        }
+                        FoldCard(AppIcons.Crosshair, "Spots", summary = "Public roads around the airport, ranked") {
+                            Text(
+                                "Only roads outside the airport boundary. Each is scored for your shot and lens.",
+                                style = MaterialTheme.typography.bodyMedium, color = dim,
+                            )
                         }
                     }
                     1 -> {
-                        IconBadge(AppIcons.Wind, size = 104.dp)
-                        Text("Wind picks the runway", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                        IconBadge(AppIcons.Camera, size = 96.dp)
+                        Text("Pick your shot", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                         Text(
-                            "Aircraft take off and land into the wind, so traffic flows east on runway 09 or west on runway 27.",
+                            "Each spot is scored on light, viewing angle and how big the aircraft is in your frame.",
                             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
                         )
-                        Spacer(Modifier.height(6.dp))
-                        FoldCard(AppIcons.Flight, "East flow · RWY 09", summary = "Morning sun behind you for nose-on shots") {
-                            Text("Aircraft head east, so a nose-on shot wants the morning sun behind you.", style = MaterialTheme.typography.bodyMedium, color = dim)
-                        }
-                        FoldCard(AppIcons.Flight, "West flow · RWY 27", summary = "Evening sun behind you for nose-on shots") {
-                            Text("Aircraft head west, so a nose-on shot wants the evening sun behind you.", style = MaterialTheme.typography.bodyMedium, color = dim)
-                        }
-                        FoldCard(AppIcons.Radar, "How the app knows", summary = "Live traffic and the airport weather report") {
-                            Text("It reads live aircraft positions and the airport weather report to tell which runway is in use, and the forecast for later in the week.", style = MaterialTheme.typography.bodyMedium, color = dim)
-                        }
-                    }
-                    2 -> {
-                        IconBadge(AppIcons.Camera, size = 104.dp)
-                        Text("Pick the shot", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Text(
-                            "Each place is scored on light, angle and how big the aircraft is in your frame.",
-                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
-                        )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Shot.entries.forEach {
                             FoldCard(AppIcons.NavPlan.line, it.label) {
                                 Text(it.blurb + ".", style = MaterialTheme.typography.bodyMedium, color = dim)
                             }
                         }
                     }
+                    2 -> {
+                        IconBadge(AppIcons.Radar, size = 96.dp)
+                        Text("See what is flying", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                        Text(
+                            "Live aircraft on the map, and the next arrivals on the home screen.",
+                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        FoldCard(AppIcons.Flight, "Tap an aircraft", summary = "Type, registration, route, altitude, speed") {
+                            Text("Turn on its trail to see the path it flew. Search by callsign or registration.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        }
+                        FoldCard(AppIcons.Radar, "Where the data comes from", summary = "Community receivers, so gaps happen") {
+                            Text(
+                                "Positions come from volunteer ADS-B receivers. Some aircraft are missing, and routes come from schedules, so a few will not match the real flight.",
+                                style = MaterialTheme.typography.bodyMedium, color = dim,
+                            )
+                        }
+                    }
                     else -> {
-                        IconBadge(AppIcons.Pin, size = 104.dp)
-                        Text("Set up", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Text("Two optional steps. You can do them later in Settings.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim)
+                        IconBadge(AppIcons.Pin, size = 96.dp)
+                        Text("Set up", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                        Text("Both optional. You can do them later in Settings.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = dim)
                         Spacer(Modifier.height(6.dp))
                         FoldCard(
                             AppIcons.Download, "Road data",
-                            summary = if (roads.busy) "Downloading ${roads.done} of ${roads.todo}" else if (roads.total > 0 && roads.have == roads.total) "Ready" else "About 10 to 20 MB",
+                            summary = if (roads.busy) "Downloading ${roads.done} of ${roads.todo}" else if (roads.total > 0 && roads.have == roads.total) "Ready" else "Optional, 10 to 20 MB",
                         ) {
                             Text(
-                                "Downloads public roads around the airport from OpenStreetMap, so suggestions are real places you can stand. It can take a few minutes because the public servers are busy.",
+                                "Roads within about 10 km of the airport are built in. Download more if you search a wider area. It can take a few minutes.",
                                 style = MaterialTheme.typography.bodyMedium, color = dim,
                             )
                             if (roads.busy) {
@@ -143,8 +155,8 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
                             }
                             roads.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         }
-                        FoldCard(AppIcons.Pin, "Location", summary = "Shows where you are on the map") {
-                            Text("Nothing is sent anywhere.", style = MaterialTheme.typography.bodyMedium, color = dim)
+                        FoldCard(AppIcons.Pin, "Location", summary = "Your position on the map") {
+                            Text("Used only on your phone. Nothing is sent anywhere.", style = MaterialTheme.typography.bodyMedium, color = dim)
                             FilledTonalButton(onClick = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Allow location") }
                         }
                         FoldCard(
@@ -152,7 +164,7 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
                             container = MaterialTheme.colorScheme.tertiaryContainer, accent = MaterialTheme.colorScheme.onTertiaryContainer,
                         ) {
                             Text(
-                                "Stay on public land, follow airport security instructions, and never fly a drone near an airport.",
+                                "Stay on public land. Follow airport security. No drones near airports.",
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         }
