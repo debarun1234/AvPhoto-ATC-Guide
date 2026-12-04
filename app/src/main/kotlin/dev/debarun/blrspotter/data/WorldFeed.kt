@@ -34,11 +34,14 @@ object WorldFeed {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun num(d: Double) = String.format(Locale.US, "%.4f", d)
 
+    /** Two decimals, about 1 km. The map centre can be the user's own position, so what leaves the phone stays approximate. */
+    private fun coarse(d: Double) = String.format(Locale.US, "%.2f", d)
+
     /** Aircraft within [radiusNm] (at most 250) of [center]. [preferFallback] skips adsb.lol, used by the manual refresh. */
     suspend fun area(center: LatLon, radiusNm: Int, preferFallback: Boolean = false, avoid: String? = null): Area {
         val nm = radiusNm.coerceIn(5, 250)
-        val lat = num(center.lat)
-        val lon = num(center.lon)
+        val lat = coarse(center.lat)
+        val lon = coarse(center.lon)
         var firstError: Exception? = null
         if (avoid == "adsb.fi") return Area(Adsb.parse(Net.get("$LOL/v2/point/$lat/$lon/$nm", 12_000)), "adsb.lol")
         if (!preferFallback && avoid != "adsb.lol") {
