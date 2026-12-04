@@ -67,7 +67,7 @@ Made by [Debarun Ghosh](https://github.com/debarun1234), an aviation enthusiast 
 No dates. These are ideas, in rough order.
 
 - **Publish** on Google Play, with a public privacy page.
-- **Pro version.** Flight-plan data would give origin and destination for every flight and the full trail from take-off. Nothing is on sale. The Pro banner in Settings opens a GitHub page, still to be set up, where people can vote on the price and join a public waitlist. Pro needs a small server for the data key and for checking subscriptions, and the data provider's licence has to allow a paid app.
+- **Pro version.** Flight-plan data would give origin and destination for every flight and the full trail from take-off. Nothing is on sale. The Pro banner in Settings opens the Pro section of the project website, where people can vote on the price and join a public waitlist. Every count is read live from GitHub issues, so anyone can check it. Pro needs a small server for the data key and for checking subscriptions, and the data provider's licence has to allow a paid app.
 - **Other airports and cities.** The same method works wherever the runway layout, wind and sun decide the spot.
 - **More light calls and alerts**, such as telling you when a golden hour is worth the trip.
 - **On-device assistance** that runs on the phone's chip. Not started.
@@ -78,6 +78,12 @@ No dates. These are ideas, in rough order.
 | --- | --- |
 | `core` | Pure Kotlin/JVM: geometry, sun, light and weather, runway flow, ADS-B, route estimate, OSM parsing, spot scoring. 84 unit tests, no Android SDK needed. |
 | `app` | Jetpack Compose (Material 3) screens, DataStore, networking, osmdroid map. |
+| `docs` | The project website (GitHub Pages): home page, Pro vote and waitlist, privacy policy and terms. Plain HTML and CSS, no build step, fonts served from the site. |
+| `tools` | `create-pro-ballots.sh` creates the Pro vote and waitlist issues that the website reads. |
+
+### Website
+
+In the repo settings, set Pages to deploy from the `main` branch and the `/docs` folder. The site appears at https://debarun1234.github.io/AvPhoto-ATC-Guide/. For the Pro section, run `tools/create-pro-ballots.sh` once after `gh auth login`. It creates five issues; the site shows their 👍 counts and ignores issues opened by anyone else.
 
 ## Build
 

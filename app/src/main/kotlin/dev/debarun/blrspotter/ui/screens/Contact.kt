@@ -10,4 +10,4 @@ internal const val CONTACT_EMAIL = "debarun.ghosh.2024@gmail.com"
  * The public GitHub page the Pro banner opens: what Pro would include, the price vote and the waitlist.
  * Point it at the Discussion or page once it exists; it is the only place the address is set.
  */
-internal const val PRO_PAGE_URL = "https://github.com/debarun1234/AvPhoto-ATC-Guide"
+internal const val PRO_PAGE_URL = "https://debarun1234.github.io/AvPhoto-ATC-Guide/#pro"

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.debarun.blrspotter.ui.components.AppIcons
 import dev.debarun.blrspotter.ui.components.SpotterCard
 
-private const val UPDATED = "3 December 2026"
+private const val UPDATED = "4 December 2026"
 
 private class LegalSection(val title: String, val text: List<String>, val bullets: List<String> = emptyList())
 
@@ -61,7 +61,7 @@ private val privacySections = listOf(
     ),
     LegalSection(
         "Pro waitlist",
-        listOf("Pro is planned and not on sale. The Pro banner in Settings opens a page on GitHub in your browser. The app sends nothing to it. If you vote or sign up there, you do it with your own GitHub account, what you post is public on that page, and GitHub's privacy policy applies. I do not receive your email or any other detail from the app."),
+        listOf("Pro is planned and not on sale. The Pro banner in Settings opens the Pro section of the BLR Spotter website in your browser. The app sends nothing to it. If you vote or sign up, you do it on GitHub with your own GitHub account, what you post is public there, and GitHub's privacy policy applies. The website sets no cookies and uses no analytics. I do not receive your email or any other detail from the app."),
     ),
     LegalSection(
         "What I do not do",
