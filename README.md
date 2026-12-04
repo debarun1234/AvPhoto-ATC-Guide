@@ -1,53 +1,113 @@
 # BLR Spotter
 
-Android app that tells you which side of Bengaluru airport (VOBL / BLR) to stand on for the aircraft and the light you want.
+**Where to stand at Bengaluru airport (VOBL / BLR) for the aircraft and the light you want.**
 
-Pick a shot (nose-on approach, touchdown, rotation, climb-out), a date and a time slot. The app works out the runway flow, the sun position and ranks real public roads around the airport for that shot with your lens.
+An Android app for aircraft photographers. Pick a shot, a date and a time. The app tells you which runway is in use, where the sun and the cloud will be, and ranks real public roads around the airport for that shot with your lens.
 
-Built for a Galaxy S25 Ultra but runs on any Android 8.0+ phone.
+Made by [Debarun Ghosh](https://github.com/debarun1234), an aviation enthusiast from Bangalore who shoots with a Canon EOS R6 Mark III. Built and run on a Galaxy S25 Ultra. Works on Android 8.0 and newer.
 
-## What it does
+## Core features
 
-- **Sun and golden hour** calculated on-device (NOAA/Meeus) for any date. Golden hour is -4° to a configurable elevation (default +6°). Blue hour is -8° to -4°.
-- **Runway flow** (east = RWY 09, west = RWY 27). Aircraft land and take off into the wind, so flow follows the wind, not a fixed 12-hour clock. Decision order: manual override, live ADS-B traffic, airport METAR, then default. Future times use the Open-Meteo wind forecast. When wind is calm the app says it is unsure instead of guessing.
-- **Spot finder**: public roads from OpenStreetMap (service and track roads excluded, airport boundary and a configurable keep-out from runways and taxiways applied), scored on light, viewing angle, size in frame for your lens and ease of access.
-- **Map**: live moving aircraft for the area on screen (any part of the world), tap for type, registration, route, altitude and speed, search by callsign, registration or hex, and a refresh button that re-queries the feeds. Zoomed in (up to 250 nm across) it uses adsb.lol with full type, registration and vertical rate; zoomed out it loads the whole visible region from OpenSky, and tapping an aircraft fetches its full record.
-- **Map** (osmdroid): runways, flight paths, sun ray, ranked spots, saved spots, live aircraft.
-- Saved spots, turn-by-turn hand-off to your navigation app, welcome flow, settings (theme, units, search zone, keep-out, polling, map layers), about screen.
+**Light, judged by the weather**
+- Sun position and golden hour are calculated on the phone for any date. Golden hour is the sun between -4 and +6 degrees (the top is adjustable). Blue hour is -8 to -4.
+- The home screen describes the light as it really is: golden hour, overcast, broken cloud, rain, fog, thunderstorm, midday sun or night. Overcast removes golden light; cloud and rain have their own calls.
+- Sky data comes from the airport weather report (METAR) for now, the airport forecast (TAF) for the next hours, and the Open-Meteo forecast beyond that. Each line says which source it used.
+
+**Runway in use**
+- East flow is runway 09 (aircraft head east) and west flow is runway 27. Aircraft land and take off into the wind, so the flow follows the wind and not a fixed clock.
+- Decision order: manual override, live ADS-B traffic, airport METAR, default. Future times use the wind forecast. When the wind is calm the app says it is unsure instead of guessing.
+
+**Spot finder**
+- Candidates are public roads from OpenStreetMap, outside the airport boundary and a keep-out distance from runways and taxiways.
+- Five shots: head-on approach, low final, touchdown, rotation and climb-out. Each spot is scored on light, viewing angle, aircraft size in frame for your lens, and ease of access.
+- Save spots, and hand a spot to your navigation app.
+
+**Live aircraft**
+- A map of moving aircraft for any area, with runways, flight paths, the sun ray and ranked spots.
+- Tap an aircraft for type, registration, route, altitude and speed. Search by callsign, registration or hex code.
+- Flight trails show the current flight only, coloured by altitude.
+- When no schedule lists a callsign, the app works out an airport from the aircraft's own climb, descent or take-off roll and labels it as an estimate.
+- The home screen lists the next arrivals with their time to touchdown.
+
+**Private and light on the battery**
+- No account, no analytics, no ads. Location is optional and stays on the phone.
+- Nothing runs in the background. Refreshing stops when you leave the app.
+- A snapshot of OpenStreetMap roads within about 10 km of the airport is built in, so planning works without downloading anything.
+
+## FAQ
+
+**Is it free?** Yes. A paid Pro version is planned (see below). Nothing in the app today moves behind it.
+
+**Does it need an account or internet?** No account. Sun and golden hour work offline, and so do the built-in roads. Live aircraft, weather and extra road data need internet.
+
+**Why does an aircraft have no route?** Origin and destination are not part of ADS-B. They come from schedule tables that do not list special callsigns. For those the app shows a labelled estimate once the aircraft is climbing out, on approach or rolling for take-off.
+
+**Can a route be wrong?** Yes. A route is the scheduled route for that callsign. It is shown only when it fits where the aircraft is and which way it is heading, but diversions, swapped aircraft and reused callsigns can still differ from the real flight.
+
+**Why does a trail start partway along the route?** Trails come from the free OpenSky Network, whose coverage over India is partial. A trail starts where its first position was received.
+
+**Why do aircraft sometimes disappear?** The live feeds are run by volunteers and now and then return nothing. The app tries a second source and keeps an aircraft for up to a minute if one response misses it.
+
+**How accurate is the runway call?** Good with live traffic or a recent METAR, weaker from a forecast, and ATC always has the final say.
+
+**Why is golden hour sometimes "no golden light"?** Because the airport's cloud report says broken or overcast sky. The app tells you what to expect instead.
+
+**Does it work at other airports?** Not yet. See the plan below.
+
+## Limits
+
+- OpenStreetMap does not know about walls, fences, trees or ground height. Check every spot on site. A phone camera makes aircraft small: 500 to 1000 m from the flight path is the practical range at 5x.
+- ADS-B coverage is community based and has gaps.
+- A METAR describes now and a TAF covers a few hours. For later hours the app falls back to a general forecast and says so.
+- Aircraft dimensions are approximate manufacturer figures.
+- Not for navigation or flight operations.
+
+## Plan
+
+No dates. These are ideas, in rough order.
+
+- **Publish** on Google Play, with a public privacy page.
+- **Pro version.** Flight-plan data would give origin and destination for every flight and the full trail from take-off. Nothing is on sale. The Pro banner in Settings opens a GitHub page, still to be set up, where people can vote on the price and join a public waitlist. Pro needs a small server for the data key and for checking subscriptions, and the data provider's licence has to allow a paid app.
+- **Other airports and cities.** The same method works wherever the runway layout, wind and sun decide the spot.
+- **More light calls and alerts**, such as telling you when a golden hour is worth the trip.
+- **On-device assistance** that runs on the phone's chip. Not started.
 
 ## Project layout
 
 | Module | Contents |
 | --- | --- |
-| `core` | Pure Kotlin/JVM: geometry, sun, flow prediction, ADS-B classification, METAR/forecast parsing, OSM parsing, spot scoring. Unit tested. |
-| `app` | Jetpack Compose (Material 3) UI, DataStore, networking, osmdroid map. |
+| `core` | Pure Kotlin/JVM: geometry, sun, light and weather, runway flow, ADS-B, route estimate, OSM parsing, spot scoring. 84 unit tests, no Android SDK needed. |
+| `app` | Jetpack Compose (Material 3) screens, DataStore, networking, osmdroid map. |
 
 ## Build
 
-Requirements: JDK 17+, Android SDK (platform 36), Android Studio recent enough for AGP 9.5.
+Needs JDK 17 or newer, the Android SDK (platform 36) and an Android Studio that supports AGP 9.5.
 
 ```
-./gradlew :core:test          # unit tests, no Android SDK needed
+./gradlew :core:test          # unit tests
 ./gradlew :app:assembleDebug  # needs the Android SDK
 ```
 
-Or open the folder in Android Studio and run on a device. The release build type is signed with the debug key so it installs without extra setup. Replace that for anything you distribute.
+Or open the folder in Android Studio and run it on a device. The release build type is signed with the debug key so it installs without setup. Replace that key for anything you distribute.
 
 ## Data sources
 
-OpenStreetMap (ODbL, © OpenStreetMap contributors): a snapshot of roads, airfield outline and village names within about 10 km of the airport is bundled in `app/src/main/assets/osm` (taken 23 Nov 2026), and newer data can be downloaded via Overpass in Settings, adsb.lol (ODbL) with adsb.fi as fallback, OpenSky Network (zoomed-out regional views; anonymous use is limited to 400 credits a day, so wide views refresh about every 45 s), adsb.lol standing data and adsbdb.com (routes; airframe lookup), NOAA Aviation Weather Center, Open-Meteo (CC BY 4.0), OpenStreetMap map tiles (dark mode recolours them on the device), osmdroid. No API keys needed. Flightradar24 is not used: its API is paid and keyed. Routes are schedule-based and may differ from the actual flight, so each one is checked against the aircraft's position and climb/descent and hidden if it contradicts them; ADS-B coverage has gaps. No analytics. Location is optional and stays on the device.
+No API keys are needed.
 
-## Status and limits
+| Source | Used for | Licence |
+| --- | --- | --- |
+| OpenStreetMap, Overpass API and map tiles | Roads, runways, airport boundary, map background | ODbL, © OpenStreetMap contributors |
+| adsb.lol, adsb.fi | Live aircraft | Open data, fair use |
+| OpenSky Network | Flight trails, zoomed-out traffic (anonymous use is limited, so wide views refresh about every 45 s) | Free community API |
+| adsbdb.com, adsb.lol standing data | Scheduled routes, aircraft details | Free API, fair use |
+| NOAA Aviation Weather Center | METAR and TAF for VOBL | US government data |
+| Open-Meteo | Wind and cloud forecast | CC BY 4.0 |
+| osmdroid, AndroidX, Jetpack Compose | Map engine, framework | Apache 2.0 |
 
-- `:core` has 19 passing unit tests. The sun code was checked against an independent library (within 0.3° / 2 min). The OSM fetch and parse path was smoke-tested against live Overpass data.
-- The Android UI in `:app` was written without an Android SDK available and **has not been compiled or run yet**. Expect a few compile fixes on first build.
-- No on-device AI yet. Everything is deterministic geometry and live data.
-- ADS-B coverage is community-based and can have gaps. ATC has the final say on runway in use.
-- OSM does not know about walls, fences, trees or ground height. Check every spot on site. Aircraft in frame are small on a phone: 500 to 1000 m from the flight path is the practical range at 5x.
-- Aircraft dimensions are approximate manufacturer figures.
+Flightradar24 is not used: its API is paid and keyed. Routes are checked against the aircraft's position and climb or descent and hidden if they contradict it.
 
 ## Safety
 
 Photography near airports can be restricted. Stay on public land, follow airport security and police instructions, never fly a drone near an airport, and do not block roads or farm access.
 
-Not for navigation or flight operations. Not affiliated with BIAL, AAI or any airline.
+Unofficial and not affiliated with BIAL, AAI or any airline.
