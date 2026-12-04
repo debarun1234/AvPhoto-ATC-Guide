@@ -124,7 +124,7 @@ object AppIcons {
     val Book: ImageVector by lazy {
         lineIcon("Book", "M12,6.5C10.5,5.2 8.5,4.5 5,4.5v13c3.5,0 5.5,0.7 7,2 1.5,-1.3 3.5,-2 7,-2v-13c-3.5,0 -5.5,0.7 -7,2z M12,6.5v13")
     }
-    val Person: ImageVector by lazy { lineIcon("Person", "M12,11a4,4 0 1,0 0.01,0z M4.5,20c0.8,-3.6 3.8,-5.5 7.5,-5.5s6.7,1.9 7.5,5.5") }
+    val Person: ImageVector by lazy { lineIcon("Person", "M12,4a4,4 0 1,0 0.01,0z M4.5,20.5c0.8,-3.6 3.8,-5.5 7.5,-5.5s6.7,1.9 7.5,5.5") }
     val Layers: ImageVector by lazy { lineIcon("Layers", "M12,3l9,5 -9,5 -9,-5z M3,12.5l9,5 9,-5 M3,16.5l9,5 9,-5") }
     val Palette: ImageVector by lazy {
         lineIcon("Palette", "M12,3a9,9 0 1,0 0,18c1.2,0 1.8,-0.9 1.5,-2 -0.4,-1.4 0.5,-2.5 2,-2.5h2A3.5,3.5 0 0,0 21,12.5C21,7.3 17,3 12,3z M7.5,11h0.01 M10,7.5h0.01 M14.5,7.5h0.01")

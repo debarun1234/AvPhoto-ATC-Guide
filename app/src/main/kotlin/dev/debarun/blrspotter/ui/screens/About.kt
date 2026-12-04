@@ -106,7 +106,7 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
         item {
             FoldCard(AppIcons.Person, "Why I built this", summary = "A tool for my own shots at BLR", startOpen = true) {
                 Text(
-                    "I photograph aircraft at Bengaluru airport with a Canon EOS R6 Mark III. At an airport, the picture is largely decided before you press the shutter, by where you choose to stand.",
+                    "I photograph aircraft at Bengaluru airport with a Canon DSLR. At an airport, the picture is largely decided before you press the shutter, by where you choose to stand.",
                     style = MaterialTheme.typography.bodyMedium, color = dim,
                 )
                 Text(
