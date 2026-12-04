@@ -52,8 +52,8 @@ fun ProBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Text("BLR Spotter", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 ProTag()
             }
-            Text("Planned: every flight's route and full trails. Say what it is worth to you.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.92f))
-            Text("Opens GitHub. Nothing is sold yet.", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
+            Text("Every flight's route. Full trails from take-off.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.95f))
+            Text("Coming soon. Help set the price.", style = MaterialTheme.typography.labelLarge, color = Color(0xFFFFD500))
         }
         Icon(AppIcons.Chevron, null, Modifier.size(24.dp).rotate(-90f), tint = Color.White)
     }
