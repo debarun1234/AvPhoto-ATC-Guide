@@ -61,10 +61,22 @@ class OsmStore(private val dir: File, private val assets: AssetManager? = null) 
 
     private fun fileOf(name: String) = File(dir, name)
 
-    private fun hasBundle(name: String): Boolean = assets?.let { a -> runCatching { a.open("osm/$name").close() }.isSuccess } ?: false
+    /**
+     * The name a built-in file has inside the app. The build tool unpacks .gz assets and drops the extension,
+     * so roads.json.gz in the source is roads.json in the installed app. Both spellings are accepted.
+     */
+    private fun bundleName(name: String): String? = assets?.let { a ->
+        listOf(name.removeSuffix(".gz"), name).firstOrNull { n -> runCatching { a.open("osm/$n").close() }.isSuccess }
+    }
 
-    private fun bundled(name: String): String? = assets?.let { a ->
-        runCatching { GZIPInputStream(a.open("osm/$name")).bufferedReader().use { it.readText() } }.getOrNull()
+    private fun hasBundle(name: String): Boolean = bundleName(name) != null
+
+    private fun bundled(name: String): String? {
+        val a = assets ?: return null
+        val n = bundleName(name) ?: return null
+        return runCatching {
+            a.open("osm/$n").use { raw -> (if (n.endsWith(".gz")) GZIPInputStream(raw) else raw).bufferedReader().readText() }
+        }.getOrNull()
     }
 
     /** The built-in snapshot holds everything in this box, which reaches about 10 km from the airport. */
@@ -87,7 +99,7 @@ class OsmStore(private val dir: File, private val assets: AssetManager? = null) 
             for (ep in endpoints) {
                 try {
                     val body = Net.postForm(ep, "data", query)
-                    if (body.trimStart().startsWith("{")) return body
+                    if (body.trimStart().startsWith("{") && !RUNTIME_ERROR.containsMatchIn(body.take(2_000))) return body
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -161,6 +173,7 @@ class OsmStore(private val dir: File, private val assets: AssetManager? = null) 
     }
 
     companion object {
+        private val RUNTIME_ERROR = Regex("\"remark\"\\s*:\\s*\"runtime error")
         const val STEP = 0.05
         const val BUNDLE_SOUTH = 13.10
         const val BUNDLE_NORTH = 13.30
