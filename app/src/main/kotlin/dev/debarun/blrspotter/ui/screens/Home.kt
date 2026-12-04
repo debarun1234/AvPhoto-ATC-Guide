@@ -5,7 +5,6 @@ import dev.debarun.blrspotter.ui.components.brandBrush
 import dev.debarun.blrspotter.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.Image
 import dev.debarun.blrspotter.ui.components.SpotBriefBlock
 import android.content.Intent
@@ -132,7 +131,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         item {
             Column(Modifier.statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.blr_mark), null, Modifier.height(36.dp).aspectRatio(453f / 390f))
+                    Image(painterResource(R.drawable.app_logo), null, Modifier.size(36.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Kempegowda International Airport", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

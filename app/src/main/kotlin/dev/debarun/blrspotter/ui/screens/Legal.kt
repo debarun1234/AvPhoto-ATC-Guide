@@ -80,7 +80,7 @@ private val privacySections = listOf(
 private val termsSections = listOf(
     LegalSection(
         "Unofficial and personal",
-        listOf("BLR Spotter is a personal app made by Debarun Ghosh. It is not affiliated with, endorsed by or connected to Bangalore International Airport Limited (BIAL), the Airports Authority of India, any airline or any of the data services it uses. The airport name and mark belong to BIAL and are used only to identify the airport."),
+        listOf("BLR Spotter is a personal app made by Debarun Ghosh. It is not affiliated with, endorsed by or connected to Bangalore International Airport Limited (BIAL), the Airports Authority of India, any airline or any of the data services it uses. The airport name is used only to identify the airport."),
     ),
     LegalSection(
         "Not for navigation or flight operations",

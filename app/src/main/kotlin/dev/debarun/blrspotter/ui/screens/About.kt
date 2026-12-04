@@ -79,6 +79,10 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit, onTerms: () -> Unit) 
                     "Which side of Bengaluru airport to stand on, for the shot and the light you want.",
                     style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 )
+                Text(
+                    "Independent app. Not affiliated with any airport operator or airline.",
+                    style = MaterialTheme.typography.bodySmall, color = dim, textAlign = TextAlign.Center,
+                )
             }
         }
         // the maker
