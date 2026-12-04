@@ -2,8 +2,10 @@
  * BLR Spotter: Pro waitlist backend (Google Apps Script web app).
  *
  * Setup, about five minutes, in the Google account that should own the emails:
- *  1. Create a new Google Sheet. Name it "BLR Spotter Pro waitlist".
- *  2. Extensions > Apps Script. Delete the sample code and paste this whole file. Save.
+ *  1. Create a new Google Sheet. Name it "BLR Spotter Pro waitlist". Copy its ID from the address bar
+ *     (the long text between /d/ and /edit).
+ *  2. Go to script.google.com > New project. Delete the sample code and paste this whole file.
+ *     Set SHEET_ID below to the ID from step 1. Save.
  *  3. Deploy > New deployment > type "Web app".
  *       Execute as: Me
  *       Who has access: Anyone
@@ -24,11 +26,12 @@
  * To delete someone who asks, delete their row.
  */
 
+var SHEET_ID = "PASTE_YOUR_SHEET_ID_HERE";
 var SHEET_NAME = "Waitlist";
 var PRICES = ["49", "99", "149", "free", ""];
 
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(SHEET_ID);
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
