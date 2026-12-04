@@ -44,7 +44,7 @@ private val sources = listOf(
     Source("adsb.fi", "Backup source for live aircraft", "Open data, fair use"),
     Source("OpenSky Network", "Flight trails and zoomed-out traffic", "Free community API, fair use"),
     Source("adsbdb.com", "Aircraft registry details and scheduled routes", "Free API, fair use"),
-    Source("NOAA Aviation Weather Center", "Airport weather report (METAR) for VOBL", "US government data"),
+    Source("NOAA Aviation Weather Center", "Airport weather report (METAR) and forecast (TAF) for VOBL", "US government data"),
     Source("Open-Meteo", "Wind and cloud forecast", "CC BY 4.0"),
     Source("OpenStreetMap tiles", "Map background, recoloured on the device for dark mode", "ODbL, © OpenStreetMap contributors"),
     Source("osmdroid", "Map engine", "Apache 2.0"),

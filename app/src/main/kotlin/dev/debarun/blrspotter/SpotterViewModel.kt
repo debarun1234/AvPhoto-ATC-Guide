@@ -31,6 +31,7 @@ import dev.debarun.blrspotter.core.HourlyWx
 import dev.debarun.blrspotter.core.Lens
 import dev.debarun.blrspotter.core.LatLon
 import dev.debarun.blrspotter.core.Metar
+import dev.debarun.blrspotter.core.Taf
 import dev.debarun.blrspotter.core.Movement
 import dev.debarun.blrspotter.core.Osm
 import dev.debarun.blrspotter.core.OsmSnapshot
@@ -199,6 +200,8 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _metar = MutableStateFlow(Fetched<Metar>())
     val metar: StateFlow<Fetched<Metar>> = _metar.asStateFlow()
+    private val _taf = MutableStateFlow(Fetched<Taf>())
+    val taf: StateFlow<Fetched<Taf>> = _taf.asStateFlow()
     private val _forecast = MutableStateFlow(Fetched<List<HourlyWx>>())
     val forecast: StateFlow<Fetched<List<HourlyWx>>> = _forecast.asStateFlow()
     private val _traffic = MutableStateFlow(Fetched<TrafficSnapshot>())
@@ -256,10 +259,12 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun keepFresh() {
         var metarTry = 0L
         var forecastTry = 0L
+        var tafTry = 0L
         while (true) {
             _now.value = Instant.now()
             val t = System.currentTimeMillis()
             if (stale(_metar.value.at, METAR_EVERY_MS) && t - metarTry >= RETRY_MS) { metarTry = t; refreshMetar() }
+            if (stale(_taf.value.at, TAF_EVERY_MS) && t - tafTry >= RETRY_MS) { tafTry = t; refreshTaf() }
             if (stale(_forecast.value.at, FORECAST_EVERY_MS) && t - forecastTry >= RETRY_MS) { forecastTry = t; refreshForecast() }
             delay(30_000)
         }
@@ -270,6 +275,7 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val METAR_EVERY_MS = 10 * 60_000L
         const val FORECAST_EVERY_MS = 60 * 60_000L
+        const val TAF_EVERY_MS = 60 * 60_000L
         const val RETRY_MS = 60_000L
         const val GUESS_KEEP_MS = 4 * 60 * 60_000L
     }
@@ -338,6 +344,22 @@ class SpotterViewModel(app: Application) : AndroidViewModel(app) {
             }
             val msg = if (last is java.io.IOException) "Can't reach the weather service right now." else last?.message ?: "Could not load the weather report."
             _metar.update { it.copy(busy = false, error = msg) }
+        }
+    }
+
+    /** The airport forecast (TAF). It only refines the light outlook, so a failure is silent: the general forecast is used. */
+    fun refreshTaf() {
+        if (_taf.value.busy) return
+        viewModelScope.launch {
+            _taf.update { it.copy(busy = true) }
+            try {
+                val t = Weather.parseTaf(Net.get(Weather.TAF_URL)) ?: error("No forecast for VOBL")
+                _taf.value = Fetched(t, Instant.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _taf.update { it.copy(busy = false, error = e.message) }
+            }
         }
     }
 

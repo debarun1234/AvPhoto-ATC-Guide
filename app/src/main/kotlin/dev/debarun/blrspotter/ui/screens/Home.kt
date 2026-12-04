@@ -52,10 +52,10 @@ import dev.debarun.blrspotter.SpotterViewModel
 import dev.debarun.blrspotter.core.Blr
 import dev.debarun.blrspotter.core.Confidence
 import dev.debarun.blrspotter.core.Geo
+import dev.debarun.blrspotter.core.Light
 import dev.debarun.blrspotter.core.MovementKind
 import dev.debarun.blrspotter.core.ScoredSpot
 import dev.debarun.blrspotter.core.Sun
-import dev.debarun.blrspotter.core.Weather
 import dev.debarun.blrspotter.data.Settings
 import dev.debarun.blrspotter.ui.Fmt
 import dev.debarun.blrspotter.ui.components.AppIcons
@@ -88,6 +88,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
     val metar by vm.metar.collectAsStateWithLifecycle()
     val traffic by vm.traffic.collectAsStateWithLifecycle()
     val forecast by vm.forecast.collectAsStateWithLifecycle()
+    val taf by vm.taf.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val roads by vm.roads.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -108,12 +109,19 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
     val windows = listOfNotNull(morning, evening)
     val active = windows.firstOrNull { it.contains(now) }
     val upcoming = windows.filter { now.isBefore(it.start) }.minByOrNull { it.start }
-    val (headline, subline) = when {
-        active != null -> "Golden hour is on" to "Ends in ${Fmt.until(now, active.end)}"
-        upcoming != null -> "Golden hour in ${Fmt.until(now, upcoming.start)}" to
-            "${if (upcoming.kind == Sun.Kind.GOLDEN_MORNING) "Morning" else "Evening"} · ${Fmt.range(upcoming.start, upcoming.end, s)}"
-        else -> "Golden hour is over" to "Both windows have passed today. Use Plan to pick another day."
-    }
+    // The light as the weather makes it: the airport report for now, the airport forecast (TAF) or the general
+    // forecast for later. Golden hour is one line under it, with what the cloud means for it.
+    fun skyAt(at: Instant) = Light.skyFor(at, now, metar.value, taf.value, forecast.value)
+    val skyNow = skyAt(now)
+    val call = Light.now(sunNow.elevation, s.goldenTop.toDouble(), skyNow)
+    val headline = call.title
+    val subline = if (active != null && call.golden) "Ends in ${Fmt.until(now, active.end)}. ${call.detail}" else call.detail
+    // While a golden hour is on, the call above already says how the sky treats it.
+    val goldenLine = if (active != null) null else upcoming?.let { w ->
+        val name = if (w.kind == Sun.Kind.GOLDEN_MORNING) "Morning" else "Evening"
+        val outlook = skyAt(w.mid())?.let { Light.windowLine(it) }
+        "$name golden hour in ${Fmt.until(now, w.start)}, ${Fmt.range(w.start, w.end, s)}" + (outlook?.let { "\n$it" } ?: "")
+    } ?: if (active == null) "Both golden hours have passed today. Use Plan to pick another day." else null
 
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 28.dp),
@@ -138,6 +146,9 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
                     )
                     Text(headline, style = MaterialTheme.typography.headlineLarge.copy(brush = brandBrush()))
                     Text(subline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (goldenLine != null) {
+                        Text(goldenLine, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -145,18 +156,17 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
         // the day at a glance
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHead("Today's light", "The gold bars are the golden hours: warm, low light that photographs best.")
+                SectionHead("Today's light", "The gold bars are the golden hours: warm, low light. Cloud decides whether they are worth it. Rain, cloud and midday sun make good pictures too.")
                 SpotterCard {
                     DayBar(today, now)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Sunrise ${today.sunrise?.let { Fmt.time(it, s) } ?: "—"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Sunset ${today.sunset?.let { Fmt.time(it, s) } ?: "—"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    GoldenRow("Morning golden hour", morning, now, s)
-                    GoldenRow("Evening golden hour", evening, now, s)
-                    val wx = forecast.value?.let { Weather.nearest(it, p?.timeUsed ?: now) }
-                    if (p?.skyText != null) Text(p.skyText + (p.cloudPct?.let { " (${it.toInt()}% cloud)" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else if (wx == null && forecast.error != null) Text("Sky forecast unavailable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    GoldenRow("Morning golden hour", morning, now, s, morning?.takeIf { now.isBefore(it.end) }?.let { skyAt(it.mid()) }?.let { Light.windowLine(it) })
+                    GoldenRow("Evening golden hour", evening, now, s, evening?.takeIf { now.isBefore(it.end) }?.let { skyAt(it.mid()) }?.let { Light.windowLine(it) })
+                    if (skyNow != null) Text(Light.describe(skyNow), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else if (metar.error != null && forecast.error != null) Text("Sky information unavailable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -305,7 +315,7 @@ fun HomeScreen(vm: SpotterViewModel, pad: PaddingValues, goPlan: () -> Unit, goM
 
 /** One golden-hour line: a gold dot, the name and times, and where it stands now. */
 @Composable
-private fun GoldenRow(name: String, w: Sun.Window?, now: Instant, s: Settings) {
+private fun GoldenRow(name: String, w: Sun.Window?, now: Instant, s: Settings, outlook: String? = null) {
     if (w == null) return
     val live = w.contains(now)
     val state = when {
@@ -318,6 +328,7 @@ private fun GoldenRow(name: String, w: Sun.Window?, now: Instant, s: Settings) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleSmall)
             Text(Fmt.range(w.start, w.end, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (outlook != null) Text(outlook, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         Pill(
             state,

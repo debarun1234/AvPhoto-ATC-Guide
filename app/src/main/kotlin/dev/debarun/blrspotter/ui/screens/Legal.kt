@@ -54,7 +54,7 @@ private val privacySections = listOf(
         listOf(
             "Live aircraft (adsb.lol, adsb.fi, OpenSky Network): the centre and size of the map area you are looking at. If you move the map to where you stand, that area is what is sent. For a trail, the aircraft's identifier.",
             "Aircraft details and routes (adsbdb.com, adsb.lol): the callsign or registration of the aircraft you tap.",
-            "Weather (aviationweather.gov, Open-Meteo): the fixed position of the airport. Nothing about you.",
+            "Weather (aviationweather.gov for the airport report and forecast, Open-Meteo): the fixed position of the airport. Nothing about you.",
             "Road data (Overpass servers): the airport area when you download or refresh road data.",
             "Map background (OpenStreetMap tile servers): the tiles for the area you view.",
         ),
