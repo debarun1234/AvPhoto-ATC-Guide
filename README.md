@@ -1,10 +1,31 @@
-# BLR Spotter
+<p align="center"><img src="docs/img/banner.png" alt="BLR Spotter: know which side of the airport to stand on" width="100%"></p>
 
-**Where to stand at Bengaluru airport (VOBL / BLR) for the aircraft and the light you want.**
+<h1 align="center">BLR Spotter</h1>
+
+<p align="center"><b>Where to stand at Bengaluru airport (VOBL / BLR) for the aircraft and the light you want.</b></p>
+
+<p align="center">
+<a href="https://debarun1234.github.io/AvPhoto-ATC-Guide/">Website</a> &nbsp;|&nbsp;
+<a href="https://debarun1234.github.io/AvPhoto-ATC-Guide/#pro">Help set the Pro price</a> &nbsp;|&nbsp;
+<a href="https://debarun1234.github.io/AvPhoto-ATC-Guide/privacy.html">Privacy policy</a> &nbsp;|&nbsp;
+<a href="https://debarun1234.github.io/AvPhoto-ATC-Guide/terms.html">Terms</a>
+</p>
 
 An Android app for aircraft photographers. Pick a shot, a date and a time. The app tells you which runway is in use, where the sun and the cloud will be, and ranks real public roads around the airport for that shot with your lens.
 
 Made by [Debarun Ghosh](https://github.com/debarun1234), an aviation enthusiast from Bangalore who shoots with a Canon EOS R6 Mark III. Built and run on a Galaxy S25 Ultra. Works on Android 8.0 and newer.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/img/now.jpg" alt="The Now screen: today's light, the runway in use and the best place to stand"></td>
+<td width="25%"><img src="docs/img/plan.jpg" alt="The Plan screen: ranked places to stand for a chosen shot"></td>
+<td width="25%"><img src="docs/img/map.jpg" alt="The Map screen: live aircraft and spots around the airport"></td>
+<td width="25%"><img src="docs/img/flight.jpg" alt="A tapped aircraft with its route, altitude, speed and trail"></td>
+</tr>
+<tr align="center">
+<td>Now</td><td>Plan</td><td>Map</td><td>Tap a plane</td>
+</tr>
+</table>
 
 ## Core features
 
