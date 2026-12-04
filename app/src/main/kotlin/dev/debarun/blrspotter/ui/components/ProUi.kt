@@ -39,7 +39,7 @@ fun ProTag(modifier: Modifier = Modifier) {
     )
 }
 
-/** The colourful banner at the bottom of Settings that opens the Pro page. */
+/** The colourful banner at the bottom of Settings. It opens the Pro page on GitHub in the browser. */
 @Composable
 fun ProBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -52,7 +52,8 @@ fun ProBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Text("BLR Spotter", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 ProTag()
             }
-            Text("Every route, complete trails. See what is planned.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.92f))
+            Text("Planned: every flight's route and full trails. Say what it is worth to you.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.92f))
+            Text("Opens GitHub. Nothing is sold yet.", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
         }
         Icon(AppIcons.Chevron, null, Modifier.size(24.dp).rotate(-90f), tint = Color.White)
     }

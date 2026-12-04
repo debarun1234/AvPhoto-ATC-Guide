@@ -1,7 +1,13 @@
 package dev.debarun.blrspotter.ui.screens
 
 /**
- * Where people can write to the maker: the Contact line on the Privacy and Terms pages and the Pro waitlist email.
- * Left empty, both are hidden or inactive. Set it once here.
+ * Where people can write to the maker: the Contact line on the Privacy and Terms pages.
+ * Left empty, the line is hidden. Set it once here.
  */
 internal const val CONTACT_EMAIL = ""
+
+/**
+ * The public GitHub page the Pro banner opens: what Pro would include, the price vote and the waitlist.
+ * Point it at the Discussion or page once it exists; it is the only place the address is set.
+ */
+internal const val PRO_PAGE_URL = "https://github.com/debarun1234/AvPhoto-ATC-Guide"

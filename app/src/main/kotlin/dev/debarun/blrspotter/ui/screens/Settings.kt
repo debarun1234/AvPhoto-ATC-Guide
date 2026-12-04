@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import dev.debarun.blrspotter.ui.components.AppIcons
 import dev.debarun.blrspotter.ui.components.FaqRow
 import dev.debarun.blrspotter.ui.components.FoldCard
@@ -99,9 +100,10 @@ private fun SliderRow(title: String, valueText: String, value: Float, range: Clo
 }
 
 @Composable
-fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit, onWelcome: () -> Unit, onPro: () -> Unit) {
+fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit, onWelcome: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val roads by vm.roads.collectAsStateWithLifecycle()
+    val uri = LocalUriHandler.current
     var confirmReset by remember { mutableStateOf(false) }
     var confirmRoads by remember { mutableStateOf(false) }
 
@@ -267,7 +269,7 @@ fun SettingsScreen(vm: SpotterViewModel, pad: PaddingValues, onAbout: () -> Unit
             }
         }
 
-        item { ProBanner(onClick = onPro) }
+        item { ProBanner(onClick = { runCatching { uri.openUri(PRO_PAGE_URL) } }) }
     }
 
     if (confirmReset) AlertDialog(

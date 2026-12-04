@@ -61,7 +61,7 @@ private val privacySections = listOf(
     ),
     LegalSection(
         "Pro waitlist",
-        listOf("Pro is planned and not on sale. If you tap Join the waitlist, your email app opens a draft addressed to me. The app does not send it and never sees your address. Nothing goes unless you send it, and I use your address only to tell you about Pro."),
+        listOf("Pro is planned and not on sale. The Pro banner in Settings opens a page on GitHub in your browser. The app sends nothing to it. If you vote or sign up there, you do it with your own GitHub account, what you post is public on that page, and GitHub's privacy policy applies. I do not receive your email or any other detail from the app."),
     ),
     LegalSection(
         "What I do not do",
