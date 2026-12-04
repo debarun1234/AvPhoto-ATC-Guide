@@ -110,7 +110,7 @@ fun WelcomeScreen(vm: SpotterViewModel, onDone: () -> Unit) {
                         )
                         Spacer(Modifier.height(4.dp))
                         Shot.entries.forEach {
-                            FoldCard(AppIcons.NavPlan.line, it.label) {
+                            FoldCard(AppIcons.shot(it), it.label) {
                                 Text(it.blurb + ".", style = MaterialTheme.typography.bodyMedium, color = dim)
                             }
                         }

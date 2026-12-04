@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import dev.debarun.blrspotter.core.Shot
 
 object AppIcons {
     const val FLIGHT_PATH =
@@ -125,6 +126,20 @@ object AppIcons {
         lineIcon("Book", "M12,6.5C10.5,5.2 8.5,4.5 5,4.5v13c3.5,0 5.5,0.7 7,2 1.5,-1.3 3.5,-2 7,-2v-13c-3.5,0 -5.5,0.7 -7,2z M12,6.5v13")
     }
     val Person: ImageVector by lazy { lineIcon("Person", "M12,4a4,4 0 1,0 0.01,0z M4.5,20.5c0.8,-3.6 3.8,-5.5 7.5,-5.5s6.7,1.9 7.5,5.5") }
+    // One icon per shot, drawn to show the moment: nose-on, descending, wheels down, nose lifting, climbing.
+    private val headOn by lazy { lineIcon("HeadOn", "M12,9.2a2.4,2.4 0 1,0 0.01,0z M12,9.2V4.8 M10,5h4 M2.5,13.2l6.8,-0.6 M21.5,13.2l-6.8,-0.6 M6.2,15.4a1.3,1.3 0 1,0 0.01,0z M17.8,15.4a1.3,1.3 0 1,0 0.01,0z", 1.6f) }
+    private val lowFinal by lazy { lineIcon("LowFinal", "M17.5,11.03 L16.23,9.28 L7.5,7.9 L4.89,3.7 L3.22,3.43 L2.5,7.97 L3.52,9.68 L8.55,10.48 L5.48,13.6 L8,14 L12.75,11.14 L15.69,11.61z M3,20.5h18 M20.5,12v6.6 M19.2,13.8l1.3,-1.8 1.3,1.8 M19.2,16.8l1.3,1.8 1.3,-1.8", 1.6f) }
+    private val touchdown by lazy { lineIcon("Touchdown", "M18.66,14.04 L17.05,12.59 L8.22,13.05 L4.8,9.49 L3.1,9.58 L3.34,14.16 L4.7,15.62 L9.79,15.36 L7.43,19.05 L9.98,18.92 L14.03,15.13 L17,14.98z M3,20.5h18 M4.5,18.3h-1.5 M5.2,16.3h-2.2", 1.6f) }
+    private val rotation by lazy { lineIcon("Rotation", "M18.01,11.88 L16.15,10.76 L7.57,12.9 L3.53,10.06 L1.88,10.47 L2.99,14.92 L4.6,16.1 L9.55,14.86 L7.94,18.94 L10.41,18.33 L13.67,13.83 L16.56,13.12z M3,20.5h18 M19,20.5a7,7 0 0,0 -0.9,-3.4", 1.6f) }
+    private val climbOut by lazy { lineIcon("ClimbOut", "M20.3,5.97 L18.21,5.41 L10.55,9.83 L5.88,8.21 L4.41,9.06 L6.7,13.03 L8.57,13.72 L12.99,11.17 L12.57,15.53 L14.78,14.26 L16.67,9.04 L19.25,7.56z M3,20.5h18 M4,16l1.8,-1.6 M7.4,12.8l1.8,-1.6", 1.6f) }
+
+    fun shot(s: Shot): ImageVector = when (s) {
+        Shot.HEAD_ON_APPROACH -> headOn
+        Shot.LOW_FINAL -> lowFinal
+        Shot.TOUCHDOWN -> touchdown
+        Shot.ROTATION -> rotation
+        Shot.CLIMB_OUT -> climbOut
+    }
     val Layers: ImageVector by lazy { lineIcon("Layers", "M12,3l9,5 -9,5 -9,-5z M3,12.5l9,5 9,-5 M3,16.5l9,5 9,-5") }
     val Palette: ImageVector by lazy {
         lineIcon("Palette", "M12,3a9,9 0 1,0 0,18c1.2,0 1.8,-0.9 1.5,-2 -0.4,-1.4 0.5,-2.5 2,-2.5h2A3.5,3.5 0 0,0 21,12.5C21,7.3 17,3 12,3z M7.5,11h0.01 M10,7.5h0.01 M14.5,7.5h0.01")
