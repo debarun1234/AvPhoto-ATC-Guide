@@ -52,7 +52,7 @@ private val privacySections = listOf(
             "Each request reaches a server run by someone else, so that server sees your IP address and the app's name, as with any app that uses the internet. What each one also receives:",
         ),
         listOf(
-            "Live aircraft (adsb.lol, adsb.fi, OpenSky Network): the centre and size of the map area you are looking at, with the centre rounded to about 1 km. If you move the map to where you stand, that rounded area is what is sent. For a trail, the aircraft's identifier.",
+            "Live aircraft (adsb.lol, adsb.fi, OpenSky Network): the centre and size of the map area you are looking at, with the centre rounded to about 1 km. If you move the map to where you stand, that rounded area is what is sent. If you search for an aircraft, the callsign, registration or hex code you type is sent to adsb.lol and adsb.fi. For a trail, the aircraft's identifier.",
             "Aircraft details and routes (adsbdb.com, adsb.lol): the callsign or registration of the aircraft you tap.",
             "Weather (aviationweather.gov for the airport report and forecast, Open-Meteo): the fixed position of the airport. Nothing about you.",
             "Road data (Overpass servers): the airport area when you download or refresh road data.",
