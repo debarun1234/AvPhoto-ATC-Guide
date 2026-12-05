@@ -45,4 +45,4 @@ Check on the phone: Now, Spots, Map (tiles, aircraft markers, flight trail), Pla
 6. Turn on Play App Signing when prompted (default for new apps).
 
 ## 5. After a release
-Tag the commit (`git tag v2026.12.4`). Keep this file in sync if the steps change.
+Tag the commit (`git tag v2026.12.5`). Keep this file in sync if the steps change.

@@ -16,8 +16,8 @@ android {
         applicationId = "dev.debarun.blrspotter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20261204
-        versionName = "2026.12.4"
+        versionCode = 20261205
+        versionName = "2026.12.5"
     }
 
     // Upload-key settings live in keystore.properties at the repo root (git-ignored, see RELEASE.md).
